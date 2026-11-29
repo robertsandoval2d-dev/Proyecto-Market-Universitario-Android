@@ -19,7 +19,7 @@ fun AdminBottomNavigationBar(navController: NavController) {
         AdminBottomNavItem.Dashboard,
         AdminBottomNavItem.Module2,
         AdminBottomNavItem.Reports,
-        AdminBottomNavItem.Module4
+        AdminBottomNavItem.Moderation
     )
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()

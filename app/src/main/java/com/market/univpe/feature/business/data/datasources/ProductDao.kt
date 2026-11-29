@@ -35,9 +35,15 @@ interface ProductDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProducts(products: List<ProductRoomEntity>)
 
-    @Query("UPDATE products SET isSynced = 1 WHERE id = :productId")
+    @Query("UPDATE products SET isSynced = 1, isNew = 0 WHERE id = :productId")
     suspend fun markAsSynced(productId: String)
 
     @Query("DELETE FROM products WHERE id = :productId")
     suspend fun deleteProduct(productId: String)
+
+    @Query("DELETE FROM products WHERE businessId = :businessId AND isSynced = 1 AND id NOT IN (:remoteIds)")
+    suspend fun deleteOrphanedProducts(businessId: String, remoteIds: List<String>)
+
+    @Query("DELETE FROM products WHERE businessId = :businessId AND isSynced = 1")
+    suspend fun deleteAllSyncedProductsByBusiness(businessId: String)
 }

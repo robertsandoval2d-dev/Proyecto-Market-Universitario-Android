@@ -46,7 +46,7 @@ fun AdminMainScreen(
                 val title = when (currentRoute) {
                     AdminBottomNavItem.Module2.route -> "Módulo 2"
                     AdminBottomNavItem.Reports.route -> "Incidencias"
-                    AdminBottomNavItem.Module4.route -> "Moderación de Cuentas"
+                    AdminBottomNavItem.Moderation.route -> "Moderación de Cuentas"
                     else -> ""
                 }
 
@@ -108,11 +108,14 @@ fun AdminMainScreen(
                 AdminReportsRoute(
                     onNavigateToChat = { orderId ->
                         rootNavController.navigate("admin_chat/$orderId")
+                    },
+                    onNavigateToModeration = {
+                        bottomNavController.navigate(AdminBottomNavItem.Moderation.route)
                     }
                 )
             }
 
-            composable(AdminBottomNavItem.Module4.route) {
+            composable(AdminBottomNavItem.Moderation.route) {
                 ModerationRoute()
             }
         }

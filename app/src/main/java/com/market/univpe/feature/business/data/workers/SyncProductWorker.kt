@@ -38,7 +38,18 @@ class SyncProductWorker @AssistedInject constructor(
                 val product = entity.toDomain()
                 var images = product.images
 
-                Log.d(TAG, "Syncing product: ${product.name} (ID: ${product.id})")
+                Log.d(TAG, "Syncing product: ${product.name} (ID: ${product.id}, isNew: ${entity.isNew})")
+
+                // Si NO es un producto nuevo (es una edición de un producto que ya existía en la nube),
+                // verificar si fue eliminado en Firestore antes de subir cualquier imagen o dato
+                if (!entity.isNew && product.id.isNotBlank()) {
+                    val existingRemoteProduct = remoteDataSource.getProduct(product.id)
+                    if (existingRemoteProduct == null) {
+                        Log.w(TAG, "El producto ${product.id} fue eliminado en Firestore por moderación. Eliminando de Room.")
+                        localDataSource.deleteProduct(product.id)
+                        continue
+                    }
+                }
 
                 // Si la imagen es local, subirla a Storage primero
                 val localImageUri = images.firstOrNull()
@@ -63,7 +74,7 @@ class SyncProductWorker @AssistedInject constructor(
                 Log.d(TAG, "Saving product to Firestore: ${productToUpload.id}")
                 remoteDataSource.updateProduct(productToUpload.toEntity())
 
-                // Marcar como sincronizado en local
+                // Marcar como sincronizado y ya no nuevo en local (isSynced = 1, isNew = 0)
                 localDataSource.markAsSynced(product.id)
                 Log.d(TAG, "Product successfully synced and marked in Room: ${product.id}")
             }

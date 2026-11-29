@@ -1,6 +1,7 @@
 package com.market.univpe.feature.reports.ui.admin_reports
 
 import android.annotation.SuppressLint
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,7 +12,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -19,6 +22,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -34,14 +40,16 @@ import java.util.Locale
 @Composable
 fun AdminReportsRoute(
     viewModel: AdminReportsViewModel = hiltViewModel(),
-    onNavigateToChat: (String) -> Unit = {}
+    onNavigateToChat: (String) -> Unit = {},
+    onNavigateToModeration: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
 
     AdminReportsScreen(
         state = state,
         onEvent = viewModel::onEvent,
-        onNavigateToChat = onNavigateToChat
+        onNavigateToChat = onNavigateToChat,
+        onNavigateToModeration = onNavigateToModeration
     )
 }
 
@@ -50,7 +58,8 @@ fun AdminReportsRoute(
 fun AdminReportsScreen(
     state: AdminReportsState,
     onEvent: (AdminReportsEvent) -> Unit,
-    onNavigateToChat: (String) -> Unit = {}
+    onNavigateToChat: (String) -> Unit = {},
+    onNavigateToModeration: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -138,6 +147,7 @@ fun AdminReportsScreen(
             state = state,
             onEvent = onEvent,
             onNavigateToChat = onNavigateToChat,
+            onNavigateToModeration = onNavigateToModeration,
             onDismiss = { onEvent(AdminReportsEvent.SelectReport(null)) }
         )
     }
@@ -218,10 +228,13 @@ fun AdminReportDetailModal(
     state: AdminReportsState,
     onEvent: (AdminReportsEvent) -> Unit,
     onNavigateToChat: (String) -> Unit,
+    onNavigateToModeration: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
+    val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -328,7 +341,49 @@ fun AdminReportDetailModal(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Botón Ver Chat
+            val sellerEmail = state.selectedReportContacts.seller?.email
+
+            // 1. Botón Copiar Correo del Vendedor
+            OutlinedButton(
+                onClick = {
+                    if (!sellerEmail.isNullOrBlank()) {
+                        clipboardManager.setText(AnnotatedString(sellerEmail))
+                        Toast.makeText(context, "Correo del vendedor copiado: $sellerEmail", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                enabled = !sellerEmail.isNullOrBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = if (sellerEmail.isNullOrBlank()) "Cargando correo del vendedor..." else "Copiar correo del vendedor")
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 2. Botón Ir a Moderación de Cuentas
+            OutlinedButton(
+                onClick = {
+                    if (!sellerEmail.isNullOrBlank()) {
+                        clipboardManager.setText(AnnotatedString(sellerEmail))
+                        Toast.makeText(context, "Correo copiado. Redirigiendo a Moderación...", Toast.LENGTH_SHORT).show()
+                    }
+                    onDismiss()
+                    onNavigateToModeration()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(imageVector = Icons.Default.AdminPanelSettings, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Ir a Moderación de Cuentas")
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 3. Botón Ver Chat
             OutlinedButton(
                 onClick = {
                     onDismiss()
@@ -485,6 +540,7 @@ fun AdminReportDetailModalPreview() {
             ),
             onEvent = {},
             onNavigateToChat = {},
+            onNavigateToModeration = {},
             onDismiss = {}
         )
     }

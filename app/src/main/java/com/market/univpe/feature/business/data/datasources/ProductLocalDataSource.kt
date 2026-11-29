@@ -45,4 +45,12 @@ class ProductLocalDataSource @Inject constructor(
     suspend fun deleteProduct(productId: String) {
         productDao.deleteProduct(productId)
     }
+
+    suspend fun deleteOrphanedProducts(businessId: String, remoteIds: List<String>) {
+        if (remoteIds.isEmpty()) {
+            productDao.deleteAllSyncedProductsByBusiness(businessId)
+        } else {
+            productDao.deleteOrphanedProducts(businessId, remoteIds)
+        }
+    }
 }

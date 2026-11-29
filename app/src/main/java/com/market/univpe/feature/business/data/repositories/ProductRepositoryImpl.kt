@@ -31,8 +31,8 @@ class ProductRepositoryImpl @Inject constructor(
 
     override suspend fun createProduct(product: Product): Result<Product> {
         return try {
-            // 1. Guardar localmente primero (Offline-First) con isSynced = false
-            val roomEntity = product.toRoomEntity(isSynced = false)
+            // 1. Guardar localmente primero (Offline-First) con isSynced = false e isNew = true
+            val roomEntity = product.toRoomEntity(isSynced = false, isNew = true)
             localDataSource.saveProduct(roomEntity)
 
             // 2. Programar WorkManager único para sincronizar en segundo plano cuando haya conexión
@@ -105,6 +105,10 @@ class ProductRepositoryImpl @Inject constructor(
             }
 
             if (remoteEntities != null) {
+                val remoteIds = remoteEntities.map { it.id }
+                // Eliminar de Room cualquier producto que haya sido eliminado o sancionado en el servidor
+                localDataSource.deleteOrphanedProducts(businessId, remoteIds)
+
                 for (remoteEntity in remoteEntities) {
                     val localEntity = localDataSource.getProductById(remoteEntity.id)
                     if (localEntity == null || localEntity.isSynced) {
@@ -146,7 +150,7 @@ class ProductRepositoryImpl @Inject constructor(
 
     override suspend fun updateProduct(product: Product): Result<Unit> {
         return try {
-            val roomEntity = product.toRoomEntity(isSynced = false)
+            val roomEntity = product.toRoomEntity(isSynced = false, isNew = false)
             localDataSource.saveProduct(roomEntity)
 
             val constraints = Constraints.Builder()

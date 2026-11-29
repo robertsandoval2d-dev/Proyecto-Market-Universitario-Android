@@ -38,8 +38,8 @@ sealed class AdminBottomNavItem(
         unselectedIcon = Icons.Outlined.Report
     )
 
-    object Module4 : AdminBottomNavItem(
-        route = "admin_module4_tab",
+    object Moderation : AdminBottomNavItem(
+        route = "admin_moderation_tab",
         title = "Moderación",
         selectedIcon = Icons.Filled.AdminPanelSettings,
         unselectedIcon = Icons.Outlined.AdminPanelSettings

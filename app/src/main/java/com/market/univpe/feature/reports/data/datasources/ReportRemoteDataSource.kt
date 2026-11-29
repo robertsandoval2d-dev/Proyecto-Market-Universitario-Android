@@ -15,7 +15,11 @@ class ReportRemoteDataSource @Inject constructor(
     private val reportsCollection = firestore.collection("reports")
 
     suspend fun createReport(reportEntity: ReportEntity) {
-        val documentRef = reportsCollection.document()
+        val documentRef = if (reportEntity.id.isNotBlank()) {
+            reportsCollection.document(reportEntity.id)
+        } else {
+            reportsCollection.document()
+        }
         val entityToSave = reportEntity.copy(id = documentRef.id)
         documentRef.set(entityToSave).await()
     }

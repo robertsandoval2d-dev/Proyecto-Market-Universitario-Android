@@ -19,8 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 class ReportRepositoryImpl @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -98,13 +100,22 @@ class ReportRepositoryImpl @Inject constructor(
 
     override suspend fun getReportByOrderId(orderId: String): Result<Report?> {
         return try {
-            // 1. Intentar local
-            val localEntity = localDataSource.getReportByOrderId(orderId)
-            if (localEntity != null) {
-                return Result.success(localEntity.toDomain())
+            // 1. Buscar primero en remoto para sincronizar al repositorio local (Room) si hay conexión
+            val remoteEntity = try {
+                withTimeoutOrNull(3000.milliseconds) {
+                    remoteDataSource.getReportByOrderId(orderId)
+                }
+            } catch (_: Exception) {
+                null
             }
 
-            Result.success(null)
+            if (remoteEntity != null) {
+                localDataSource.insertReport(remoteEntity.toDomain().toRoomEntity(isSynced = true))
+            }
+
+            // 2. Consultar y retornar la fuente de verdad local (Room SQLite)
+            val localEntity = localDataSource.getReportByOrderId(orderId)
+            Result.success(localEntity?.toDomain())
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -23,10 +23,11 @@ data class ProductRoomEntity(
     val views: Int,
     val salesCount: Int,
     val createdAt: Long,
-    val isSynced: Boolean = false // Para sincronización offline con WorkManager
+    val isSynced: Boolean = false, // Para sincronización offline con WorkManager
+    val isNew: Boolean = false // Indica si es una creación nueva offline o una edición de producto existente
 )
 
-fun Product.toRoomEntity(isSynced: Boolean = false) = ProductRoomEntity(
+fun Product.toRoomEntity(isSynced: Boolean = false, isNew: Boolean = false) = ProductRoomEntity(
     id = this.id.ifBlank { UUID.randomUUID().toString() },
     businessId = this.businessId,
     businessName = this.businessName,
@@ -43,7 +44,8 @@ fun Product.toRoomEntity(isSynced: Boolean = false) = ProductRoomEntity(
     views = this.views,
     salesCount = this.salesCount,
     createdAt = this.createdAt,
-    isSynced = isSynced
+    isSynced = isSynced,
+    isNew = isNew
 )
 
 fun ProductRoomEntity.toDomain() = Product(

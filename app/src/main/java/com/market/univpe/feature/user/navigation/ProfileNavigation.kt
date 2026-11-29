@@ -6,7 +6,7 @@ import androidx.navigation.compose.composable
 import com.market.univpe.feature.user.ui.edit_profile.EditProfileRoute
 import com.market.univpe.feature.user.ui.preferences.PreferencesRoute
 import com.market.univpe.feature.user.ui.profile.ProfileRoute
-import com.market.univpe.feature.user.ui.reports.UserReportsRoute
+import com.market.univpe.feature.reports.ui.user_reports.UserReportsRoute
 import com.market.univpe.feature.user.ui.terms.TermsRoute
 
 fun NavGraphBuilder.profileGraph(

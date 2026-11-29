@@ -119,9 +119,8 @@ fun SignUpLayout(
         modifier = modifier
             .fillMaxSize(),
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.Top
+        verticalArrangement = Arrangement.Center
     ) {
-        Spacer(modifier = Modifier.height(60.dp))
         Text(
             text = "Crea tu cuenta",
             style = MaterialTheme.typography.displaySmall,
@@ -140,6 +139,8 @@ fun SignUpLayout(
         SignUpSocialFooter(
             onGoogleSignInClick = onGoogleSignInClick,
             enabled = state.status !is SignUpStatus.Loading)
+
+        Spacer(modifier = Modifier.height(50.dp))
     }
 }
 
@@ -273,7 +274,7 @@ fun SignUpSocialFooter(
             onClick =  onGoogleSignInClick ,
             enabled = enabled,
             modifier = Modifier
-                .size(52.dp),
+                .size(55.dp),
             contentPadding = PaddingValues(0.dp),
             shape = MaterialTheme.shapes.extraLarge,
             colors = ButtonDefaults.outlinedButtonColors(
@@ -284,7 +285,7 @@ fun SignUpSocialFooter(
             Image(
                 painter = painterResource(id = R.drawable.ic_google),
                 contentDescription = "Google Sign In",
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(28.dp)
             )
         }
     }

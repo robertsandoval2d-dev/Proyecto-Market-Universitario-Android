@@ -1,5 +1,6 @@
 package com.market.univpe.feature.user.domain.usecases
 
+import android.util.Log
 import com.market.univpe.feature.user.domain.model.AccountStatus
 import com.market.univpe.feature.user.domain.repositories.UserRepository
 import java.text.SimpleDateFormat
@@ -13,7 +14,8 @@ sealed interface AccountStatusResult {
 }
 
 class ValidateUserAccountStatusUseCase @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val restoreUserAccountUseCase: RestoreUserAccountUseCase
 ) {
     suspend operator fun invoke(userId: String): AccountStatusResult {
         val userResult = userRepository.getUserRemote(userId)
@@ -32,7 +34,10 @@ class ValidateUserAccountStatusUseCase @Inject constructor(
 
                 if (until != null && currentTime > until) {
                     // La suspensión ya expiró: Restaurar la cuenta a activa automáticamente
-                    userRepository.restoreUserAccount(userId)
+                    val restoreResult = restoreUserAccountUseCase(userId)
+                    restoreResult.onFailure { e ->
+                        Log.e("ValidateUserAccountStatus", "Error al auto-restaurar la cuenta expirada en Firestore", e)
+                    }
                     return AccountStatusResult.Allowed
                 } else {
                     val dateStr = until?.let {
