@@ -62,9 +62,6 @@ class SearchWithImageViewModel @Inject constructor(
                         it.copy(status = SearchWithImageStatus.Error(result.message))
                     }
                 }
-                is NetworkResult.Loading -> {
-                    _state.update { it.copy(status = SearchWithImageStatus.Analyzing) }
-                }
             }
         }
     }
