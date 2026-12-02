@@ -321,9 +321,13 @@ fun Step1PersonalData(
         ExposedDropdown(
             label = "Facultad",
             icon = Icons.Filled.LocationOn,
-            options = ProfileConstants.faculties,
-            selectedOption = state.faculty,
-            onOptionSelected = { onEvent(ProfileCompletionEvent.FacultySelected(it)) },
+            options = state.faculties.map { it.name },
+            selectedOption = state.faculties.firstOrNull { it.id == state.facultyId }?.name.orEmpty(),
+            onOptionSelected = { selectedName ->
+                state.faculties.firstOrNull { it.name == selectedName }?.let {
+                    onEvent(ProfileCompletionEvent.FacultySelected(it.id))
+                }
+            },
             isError = state.facultyError != null,
             supportingText = if (state.facultyError != null) { { Text(state.facultyError) } } else null
         )

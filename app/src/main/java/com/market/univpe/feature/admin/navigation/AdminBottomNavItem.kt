@@ -4,11 +4,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Report
-import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Report
-import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class AdminBottomNavItem(
@@ -24,11 +24,11 @@ sealed class AdminBottomNavItem(
         unselectedIcon = Icons.Outlined.Dashboard
     )
 
-    object Module2 : AdminBottomNavItem(
-        route = "admin_module2_tab",
-        title = "Módulo 2",
-        selectedIcon = Icons.Filled.Storefront,
-        unselectedIcon = Icons.Outlined.Storefront
+    object Catalogs : AdminBottomNavItem(
+        route = "admin_catalogs_tab",
+        title = "Catálogos",
+        selectedIcon = Icons.Filled.Category,
+        unselectedIcon = Icons.Outlined.Category
     )
 
     object Reports : AdminBottomNavItem(

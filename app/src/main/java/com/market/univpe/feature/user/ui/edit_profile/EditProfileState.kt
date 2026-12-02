@@ -1,5 +1,6 @@
 package com.market.univpe.feature.user.ui.edit_profile
 
+import com.market.univpe.feature.catalog.domain.models.Faculty
 import com.market.univpe.feature.user.domain.model.User
 
 sealed interface EditProfileStatus {
@@ -19,7 +20,8 @@ data class EditProfileState(
     val photoUri: String? = null,
     val name: String = "",
     val phone: String = "",
-    val faculty: String = "",
+    val facultyId: String = "",
+    val allFaculties: List<Faculty> = emptyList(),
     val gender: String = "",
     val birthday: Long? = null,
 
@@ -27,14 +29,20 @@ data class EditProfileState(
     val status: EditProfileStatus = EditProfileStatus.Loading,
 ){
     val isFormValid: Boolean
-        get() = name.isNotBlank() && faculty.isNotBlank() && phone.length == 9
+        get() = name.isNotBlank() && facultyId.isNotBlank() && phone.length == 9
+
+    val selectableFaculties: List<Faculty>
+        get() = allFaculties.filter { it.isActive || it.id == user?.facultyId }
+
+    val selectedFacultyName: String
+        get() = allFaculties.firstOrNull { it.id == facultyId }?.name.orEmpty()
 }
 
 sealed interface EditProfileEvent {
     data class PhotoSelected(val uri: String) : EditProfileEvent
     data class NameChanged(val name: String) : EditProfileEvent
     data class PhoneChanged(val phone: String) : EditProfileEvent
-    data class FacultyChanged(val faculty: String) : EditProfileEvent
+    data class FacultyChanged(val facultyId: String) : EditProfileEvent
     data class GenderChanged(val gender: String) : EditProfileEvent
     data class BirthdayChanged(val dateMillis: Long) : EditProfileEvent
     data object SaveProfile : EditProfileEvent

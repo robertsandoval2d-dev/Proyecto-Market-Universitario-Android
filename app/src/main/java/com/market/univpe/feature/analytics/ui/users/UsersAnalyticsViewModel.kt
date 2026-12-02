@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.market.univpe.feature.user.domain.repositories.UserRepository
 import com.github.tehras.charts.bar.BarChartData
 import com.market.univpe.feature.analytics.ui.components.chartColorPalette
+import com.market.univpe.feature.catalog.domain.usecases.ObserveFacultiesUseCase
 import com.github.tehras.charts.piechart.PieChartData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -18,6 +21,7 @@ import javax.inject.Inject
 @HiltViewModel
 class UsersAnalyticsViewModel @Inject constructor(
     private val userRepository: UserRepository,
+    private val observeFacultiesUseCase: ObserveFacultiesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(UsersAnalyticsState())
@@ -29,13 +33,16 @@ class UsersAnalyticsViewModel @Inject constructor(
 
     private fun loadData() {
         viewModelScope.launch {
-            userRepository.getAllUsers().collect { users ->
+            val facultiesFlow = observeFacultiesUseCase().catch { emit(emptyList()) }
+            userRepository.getAllUsers().combine(facultiesFlow) { users, faculties ->
+                users to faculties.associate { it.id to it.shortName }
+            }.collect { (users, facultyShortNames) ->
                 val totalUsers = users.size
                 val usersWithBusiness = users.count { it.hasBusiness }
 
-                // PieChart by faculty
-                val facultyGroups = users.groupingBy { 
-                    it.faculty?.takeIf { f -> f.isNotEmpty() } ?: "Sin Facultad" 
+                // PieChart por facultad: se agrupa por facultyId y se muestra la sigla / nombre corto
+                val facultyGroups = users.groupingBy { user ->
+                    user.facultyId?.let { facultyShortNames[it] } ?: "Sin Facultad"
                 }.eachCount()
                 
                 val pieLabels = mutableListOf<String>()

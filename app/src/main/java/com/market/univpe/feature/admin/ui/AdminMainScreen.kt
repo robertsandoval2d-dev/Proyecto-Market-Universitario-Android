@@ -20,8 +20,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.market.univpe.feature.admin.navigation.AdminBottomNavItem
 import com.market.univpe.feature.admin.ui.ScreenExamples.AdminDashboardScreen
-import com.market.univpe.feature.admin.ui.ScreenExamples.AdminModule2Screen
 import com.market.univpe.feature.admin.ui.util.AdminBottomNavigationBar
+import com.market.univpe.feature.catalog.navigation.CatalogRoutes
+import com.market.univpe.feature.catalog.ui.catalog_hub.CatalogHubRoute
 import com.market.univpe.feature.moderation.ui.ModerationRoute
 import com.market.univpe.feature.reports.ui.admin_reports.AdminReportsRoute
 
@@ -44,7 +45,7 @@ fun AdminMainScreen(
         topBar = {
             if (!isDashboard) {
                 val title = when (currentRoute) {
-                    AdminBottomNavItem.Module2.route -> "Módulo 2"
+                    AdminBottomNavItem.Catalogs.route -> "Catálogos"
                     AdminBottomNavItem.Reports.route -> "Incidencias"
                     AdminBottomNavItem.Moderation.route -> "Moderación de Cuentas"
                     else -> ""
@@ -100,8 +101,12 @@ fun AdminMainScreen(
                 )
             }
 
-            composable(AdminBottomNavItem.Module2.route) {
-                AdminModule2Screen()
+            composable(AdminBottomNavItem.Catalogs.route) {
+                CatalogHubRoute(
+                    onCatalogClick = { key ->
+                        CatalogRoutes.routeFor(key)?.let { rootNavController.navigate(it) }
+                    }
+                )
             }
 
             composable(AdminBottomNavItem.Reports.route) {

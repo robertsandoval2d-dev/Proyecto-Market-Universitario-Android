@@ -1,5 +1,7 @@
 package com.market.univpe.feature.user.ui.profile_completion
 
+import com.market.univpe.feature.catalog.domain.models.Faculty
+
 sealed interface ProfileCompletionStatus {
     object Idle : ProfileCompletionStatus
     object Loading : ProfileCompletionStatus
@@ -14,7 +16,8 @@ data class ProfileCompletionState(
     val name: String = "",
     val email: String = "", // solo lectura
     val phone: String = "",
-    val faculty: String = "",
+    val facultyId: String = "",
+    val faculties: List<Faculty> = emptyList(),
     val gender: String = "",
     val birthday: Long? = null,
     
@@ -35,7 +38,7 @@ sealed interface ProfileCompletionEvent {
     data class PhotoSelected(val uri: String) : ProfileCompletionEvent
     data class NameChanged(val name: String) : ProfileCompletionEvent
     data class PhoneChanged(val phone: String) : ProfileCompletionEvent
-    data class FacultySelected(val faculty: String) : ProfileCompletionEvent
+    data class FacultySelected(val facultyId: String) : ProfileCompletionEvent
     data class GenderSelected(val gender: String) : ProfileCompletionEvent
     data class BirthdaySelected(val dateMillis: Long) : ProfileCompletionEvent
 

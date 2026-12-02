@@ -3,15 +3,6 @@ package com.market.univpe.feature.user.domain.model
 import com.market.univpe.feature.business.domain.models.ProductCategory
 
 object ProfileConstants {
-    val faculties = listOf(
-        "Ingeniería de Sistemas e Informática (FISI)",
-        "Ingeniería Industrial (FII)",
-        "Medicina Humana",
-        "Letras y Ciencias Humanas",
-        "Ciencias Biológicas",
-        "Ciencias Contables",
-        "Otra Facultad"
-    )
 
     val genders = listOf(
         "Masculino",

@@ -2,6 +2,7 @@ package com.market.univpe.feature.user.ui.edit_profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.market.univpe.feature.catalog.domain.usecases.ObserveFacultiesUseCase
 import com.market.univpe.feature.user.domain.usecases.GetUserProfileInfoUseCase
 import com.market.univpe.feature.user.domain.usecases.UpdateProfileInfoUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -10,6 +11,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,6 +23,7 @@ import kotlin.time.Duration.Companion.seconds
 class EditProfileViewModel @Inject constructor(
     private val getUserProfileInfoUseCase: GetUserProfileInfoUseCase,
     private val updateProfileInfoUseCase: UpdateProfileInfoUseCase,
+    private val observeFacultiesUseCase: ObserveFacultiesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditProfileState())
@@ -31,6 +34,15 @@ class EditProfileViewModel @Inject constructor(
 
     init {
         loadUser()
+        observeFaculties()
+    }
+
+    private fun observeFaculties() {
+        viewModelScope.launch {
+            observeFacultiesUseCase()
+                .catch { emit(emptyList()) }
+                .collect { faculties -> _state.update { it.copy(allFaculties = faculties) } }
+        }
     }
 
     fun onEvent(event: EditProfileEvent) {
@@ -38,7 +50,7 @@ class EditProfileViewModel @Inject constructor(
             is EditProfileEvent.PhotoSelected -> _state.update { it.copy(photoUri = event.uri) }
             is EditProfileEvent.NameChanged -> _state.update { it.copy(name = event.name) }
             is EditProfileEvent.PhoneChanged -> _state.update { it.copy(phone = event.phone) }
-            is EditProfileEvent.FacultyChanged -> _state.update { it.copy(faculty = event.faculty) }
+            is EditProfileEvent.FacultyChanged -> _state.update { it.copy(facultyId = event.facultyId) }
             is EditProfileEvent.GenderChanged -> _state.update { it.copy(gender = event.gender) }
             is EditProfileEvent.BirthdayChanged -> _state.update { it.copy(birthday = event.dateMillis) }
             is EditProfileEvent.SaveProfile -> saveProfile()
@@ -58,7 +70,7 @@ class EditProfileViewModel @Inject constructor(
                             photoUri = user.photoUrl,
                             name = user.name,
                             phone = user.phone,
-                            faculty = user.faculty ?: "",
+                            facultyId = user.facultyId.orEmpty(),
                             gender = user.gender ?: "",
                             birthday = user.birthday,
                             status = EditProfileStatus.Success
@@ -87,7 +99,7 @@ class EditProfileViewModel @Inject constructor(
                         photoUrl = currentState.photoUri,
                         name = currentState.name,
                         phone = currentState.phone,
-                        faculty = currentState.faculty,
+                        facultyId = currentState.facultyId,
                         gender = currentState.gender,
                         birthday = currentState.birthday
                     )

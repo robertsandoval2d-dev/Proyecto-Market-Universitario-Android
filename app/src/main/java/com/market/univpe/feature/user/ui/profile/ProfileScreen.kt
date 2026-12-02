@@ -87,7 +87,7 @@ fun ProfileScreen(
         if (state.isLoading) {
             CircularProgressIndicator(modifier = Modifier.padding(top = 32.dp))
         } else if (state.user != null) {
-            ProfileHeader(user = state.user)
+            ProfileHeader(user = state.user, facultyName = state.facultyName)
 
             Spacer(modifier = Modifier.height(32.dp))
 
@@ -179,7 +179,7 @@ fun ProfileScreen(
 }
 
 @Composable
-fun ProfileHeader(user: User) {
+fun ProfileHeader(user: User, facultyName: String? = null) {
     if (!user.photoUrl.isNullOrBlank()) {
         AsyncImage(
             model = user.photoUrl,
@@ -227,14 +227,14 @@ fun ProfileHeader(user: User) {
             .padding(horizontal = 16.dp)
     )
 
-    if (!user.faculty.isNullOrBlank()) {
+    if (!facultyName.isNullOrBlank()) {
         Spacer(modifier = Modifier.height(8.dp))
         Surface(
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.secondaryContainer
         ) {
             Text(
-                text = user.faculty,
+                text = facultyName,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer

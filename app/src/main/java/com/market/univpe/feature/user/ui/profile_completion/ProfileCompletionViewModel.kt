@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.market.univpe.feature.auth.domain.usecases.GetCurrentUserIdUseCase
 import com.market.univpe.feature.auth.domain.usecases.LogoutUseCase
+import com.market.univpe.feature.catalog.domain.usecases.ObserveFacultiesUseCase
 import com.market.univpe.feature.user.domain.usecases.CompleteUserProfileUseCase
 import com.market.univpe.feature.user.domain.usecases.GetUserProfileInfoUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -26,14 +28,15 @@ class ProfileCompletionViewModel @Inject constructor(
     private val uploadProfileImageUseCase: UploadProfileImageUseCase,
     private val completeUserProfileUseCase: CompleteUserProfileUseCase,
     private val savedStateHandle: SavedStateHandle,
-    private val checkUserIsAdminUseCase: CheckUserIsAdminUseCase
+    private val checkUserIsAdminUseCase: CheckUserIsAdminUseCase,
+    private val observeFacultiesUseCase: ObserveFacultiesUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
         ProfileCompletionState(
             name = savedStateHandle.get<String>("name") ?: "",
             phone = savedStateHandle.get<String>("phone") ?: "",
-            faculty = savedStateHandle.get<String>("faculty") ?: "",
+            facultyId = savedStateHandle.get<String>("facultyId") ?: "",
             gender = savedStateHandle.get<String>("gender") ?: "",
             birthday = savedStateHandle.get<Long>("birthday"),
             photoUri = savedStateHandle.get<String>("photoUri"),
@@ -45,6 +48,15 @@ class ProfileCompletionViewModel @Inject constructor(
 
     init {
         loadInitialData()
+        observeFaculties()
+    }
+
+    private fun observeFaculties() {
+        viewModelScope.launch {
+            observeFacultiesUseCase(onlyActive = true)
+                .catch { emit(emptyList()) }
+                .collect { faculties -> _state.update { it.copy(faculties = faculties) } }
+        }
     }
 
     private fun loadInitialData() {
@@ -79,8 +91,8 @@ class ProfileCompletionViewModel @Inject constructor(
                 _state.update { it.copy(phone = event.phone, phoneError = null) }
             }
             is ProfileCompletionEvent.FacultySelected -> {
-                savedStateHandle["faculty"] = event.faculty
-                _state.update { it.copy(faculty = event.faculty, facultyError = null) }
+                savedStateHandle["facultyId"] = event.facultyId
+                _state.update { it.copy(facultyId = event.facultyId, facultyError = null) }
             }
             is ProfileCompletionEvent.GenderSelected -> {
                 savedStateHandle["gender"] = event.gender
@@ -114,7 +126,7 @@ class ProfileCompletionViewModel @Inject constructor(
         val currentState = _state.value
         val nameError = if (currentState.name.isBlank()) "Campo obligatorio" else null
         val phoneError = if (currentState.phone.isBlank()) "Campo obligatorio" else null
-        val facultyError = if (currentState.faculty.isBlank()) "Campo obligatorio" else null
+        val facultyError = if (currentState.facultyId.isBlank()) "Campo obligatorio" else null
         
         _state.update { it.copy(
             nameError = nameError,
@@ -152,7 +164,7 @@ class ProfileCompletionViewModel @Inject constructor(
         }
 
         // Validación final
-        if (currentState.name.isBlank() || currentState.faculty.isBlank() || currentState.phone.length != 9) {
+        if (currentState.name.isBlank() || currentState.facultyId.isBlank() || currentState.phone.length != 9) {
             _state.update { it.copy(status = ProfileCompletionStatus.Error("Por favor, completa los campos obligatorios correctamente")) }
             return
         }
@@ -181,7 +193,7 @@ class ProfileCompletionViewModel @Inject constructor(
                         userId = uid,
                         name = currentState.name,
                         phone = currentState.phone,
-                        faculty = currentState.faculty,
+                        facultyId = currentState.facultyId,
                         gender = currentState.gender,
                         birthday = currentState.birthday,
                         preferences = currentState.selectedPreferences,

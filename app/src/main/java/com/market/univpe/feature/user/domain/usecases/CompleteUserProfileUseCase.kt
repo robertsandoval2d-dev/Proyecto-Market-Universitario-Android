@@ -10,7 +10,7 @@ class CompleteUserProfileUseCase @Inject constructor(
         userId: String,
         name: String,
         phone: String,
-        faculty: String,
+        facultyId: String,
         gender: String,
         birthday: Long?,
         preferences: List<String>,
@@ -20,7 +20,7 @@ class CompleteUserProfileUseCase @Inject constructor(
         // Validaciones
         if (name.isBlank()) return Result.failure(Exception("El nombre es obligatorio"))
         if (phone.isBlank()) return Result.failure(Exception("El teléfono es obligatorio"))
-        if (faculty.isBlank()) return Result.failure(Exception("Debes seleccionar una facultad"))
+        if (facultyId.isBlank()) return Result.failure(Exception("Debes seleccionar una facultad"))
 
         val userResult = userRepository.getUser(userId)
         val currentUser = userResult.getOrNull()
@@ -30,7 +30,7 @@ class CompleteUserProfileUseCase @Inject constructor(
         val updatedUser = currentUser.copy(
             name = name.trim(),
             phone = phone.trim(),
-            faculty = faculty,
+            facultyId = facultyId,
             gender = gender,
             birthday = birthday,
             preferences = preferences,

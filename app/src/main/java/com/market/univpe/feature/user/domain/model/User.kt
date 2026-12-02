@@ -10,7 +10,7 @@ data class User (
     val businessId: String? = null,
     val photoUrl: String? = null,
     val birthday: Long? = null,
-    val faculty: String? = null,
+    val facultyId: String? = null,
     val gender: String? = null,
     val primaryIntent: String? = null,
     val isProfileComplete: Boolean = false,

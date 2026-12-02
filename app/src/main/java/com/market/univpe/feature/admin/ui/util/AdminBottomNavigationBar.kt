@@ -17,7 +17,7 @@ import com.market.univpe.feature.admin.navigation.AdminBottomNavItem
 fun AdminBottomNavigationBar(navController: NavController) {
     val items = listOf(
         AdminBottomNavItem.Dashboard,
-        AdminBottomNavItem.Module2,
+        AdminBottomNavItem.Catalogs,
         AdminBottomNavItem.Reports,
         AdminBottomNavItem.Moderation
     )

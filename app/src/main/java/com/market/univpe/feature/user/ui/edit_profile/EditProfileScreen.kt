@@ -251,7 +251,7 @@ fun EditProfileScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
-                            value = state.faculty,
+                            value = state.selectedFacultyName,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Facultad") },
@@ -264,11 +264,11 @@ fun EditProfileScreen(
                             expanded = expanded,
                             onDismissRequest = { expanded = false }
                         ) {
-                            ProfileConstants.faculties.forEach { faculty ->
+                            state.selectableFaculties.forEach { faculty ->
                                 DropdownMenuItem(
-                                    text = { Text(faculty) },
+                                    text = { Text(faculty.name) },
                                     onClick = {
-                                        onEvent(EditProfileEvent.FacultyChanged(faculty))
+                                        onEvent(EditProfileEvent.FacultyChanged(faculty.id))
                                         expanded = false
                                     }
                                 )

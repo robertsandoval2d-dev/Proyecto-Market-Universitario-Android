@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import com.market.univpe.feature.admin.ui.AdminMainRoute
 import com.market.univpe.feature.admin.ui.role_selection.RoleSelectionRoute
 import com.market.univpe.feature.analytics.navigation.analyticsGraph
+import com.market.univpe.feature.catalog.navigation.catalogGraph
 
 fun NavGraphBuilder.adminGraph(navHostController: NavHostController) {
     composable("role_selection") {
@@ -26,4 +27,5 @@ fun NavGraphBuilder.adminGraph(navHostController: NavHostController) {
     }
 
     analyticsGraph(navHostController)
+    catalogGraph(navHostController)
 }

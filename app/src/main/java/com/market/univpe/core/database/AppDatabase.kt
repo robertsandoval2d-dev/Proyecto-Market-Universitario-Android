@@ -27,7 +27,7 @@ import com.market.univpe.feature.user.data.models.UserRoomEntity
         MessageRoomEntity::class,
         ReportRoomEntity::class
     ], 
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
