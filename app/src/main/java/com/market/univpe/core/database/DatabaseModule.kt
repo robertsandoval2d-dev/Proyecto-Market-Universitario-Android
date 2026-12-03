@@ -28,7 +28,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "market_universitario.db"
         )
-            .addMigrations(AppDatabase.MIGRATION_12_13)
+            .addMigrations(AppDatabase.MIGRATION_13_14)
             .fallbackToDestructiveMigration()
             .build()
     }

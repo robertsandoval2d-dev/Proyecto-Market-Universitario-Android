@@ -18,6 +18,7 @@ data class EditItemState(
     val description: String = "",
     val price: String = "",
     val stock: String = "",
+    val reservedStock: Int = 0,
     val category: String = "",
     val tags: List<String> = emptyList(),
     val photoUrl: String? = null,

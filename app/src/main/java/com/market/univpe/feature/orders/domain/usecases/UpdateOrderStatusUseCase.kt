@@ -16,13 +16,8 @@ class UpdateOrderStatusUseCase @Inject constructor(
             if (order != null && order.productId.isNotBlank()) {
                 when (newStatus) {
                     OrderStatus.COMPLETED -> {
-                        // Incrementar ventas y confirmar (reducir) stock reservado
+                        // Incrementar ventas del producto (el stock y stock reservado ya fueron ajustados en la transacción atómica de Firestore)
                         productRepository.incrementSalesCount(order.productId)
-                        productRepository.confirmReservedStock(order.productId, order.quantity)
-                    }
-                    OrderStatus.REJECTED -> {
-                        // Liberar stock reservado (restarlo de reservedStock y sumarlo a stock)
-                        productRepository.releaseReservedStock(order.productId, order.quantity)
                     }
                     else -> {}
                 }

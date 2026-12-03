@@ -235,6 +235,18 @@ fun EditItemContent(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (state.isEditMode) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Unidades reservadas en pedidos activos: ${state.reservedStock}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.reservedStock > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (state.reservedStock > 0) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.height(16.dp))
             }
 

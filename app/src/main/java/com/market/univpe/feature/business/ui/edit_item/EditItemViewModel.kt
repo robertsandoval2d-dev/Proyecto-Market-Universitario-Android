@@ -96,6 +96,7 @@ class EditItemViewModel @Inject constructor(
                                 description = product.description,
                                 price = product.price.toString(),
                                 stock = product.stock?.toString() ?: "",
+                                reservedStock = product.reservedStock ?: 0,
                                 category = product.category,
                                 tags = product.tags,
                                 photoUrl = product.images.firstOrNull(),
@@ -136,6 +137,7 @@ class EditItemViewModel @Inject constructor(
         _state.update { it.copy(status = EditItemStatus.Loading) }
 
         viewModelScope.launch {
+            val isAvailable = if (currentState.itemType == ItemType.PRODUCT) (parsedStock ?: 0) > 0 else true
             val product = Product(
                 id = currentState.productId ?: "", 
                 businessId = "", 
@@ -148,7 +150,8 @@ class EditItemViewModel @Inject constructor(
                 tags = currentState.tags,
                 images = currentState.photoUrl?.let { listOf(it) } ?: emptyList(),
                 stock = if (currentState.itemType == ItemType.PRODUCT) parsedStock else null,
-                isAvailable = true
+                reservedStock = currentState.reservedStock,
+                isAvailable = isAvailable
             )
 
             val result = if (currentState.isEditMode) {

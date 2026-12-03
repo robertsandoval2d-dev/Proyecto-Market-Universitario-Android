@@ -56,12 +56,60 @@ class OrderRemoteDataSource @Inject constructor(
     }
 
     suspend fun updateOrderStatus(orderId: String, newStatus: String) {
-        ordersCollection.document(orderId).update(
-            mapOf(
-                "status" to newStatus,
-                "updatedAt" to System.currentTimeMillis()
+        val orderDocRef = ordersCollection.document(orderId)
+
+        firestore.runTransaction { transaction ->
+            val orderSnapshot = transaction.get(orderDocRef)
+            if (!orderSnapshot.exists()) {
+                throw Exception("La orden no existe")
+            }
+
+            val currentStatus = orderSnapshot.getString("status") ?: ""
+            if (currentStatus == newStatus) {
+                return@runTransaction null
+            }
+
+            val productId = orderSnapshot.getString("productId") ?: ""
+            val quantity = (orderSnapshot.getLong("quantity") ?: 1L).toInt()
+
+            transaction.update(
+                orderDocRef,
+                mapOf(
+                    "status" to newStatus,
+                    "updatedAt" to System.currentTimeMillis()
+                )
             )
-        ).await()
+
+            if (productId.isNotBlank()) {
+                val productDocRef = productsCollection.document(productId)
+                val productSnapshot = transaction.get(productDocRef)
+
+                if (productSnapshot.exists()) {
+                    val currentReserved = productSnapshot.getLong("reservedStock") ?: 0L
+                    val currentStock = productSnapshot.getLong("stock")
+
+                    when (newStatus) {
+                        "COMPLETED" -> {
+                            val newReserved = maxOf(0L, currentReserved - quantity)
+                            transaction.update(productDocRef, "reservedStock", newReserved)
+                        }
+                        "REJECTED", "CANCELLED" -> {
+                            if (currentStatus != "REJECTED" && currentStatus != "CANCELLED") {
+                                val newReserved = maxOf(0L, currentReserved - quantity)
+                                transaction.update(productDocRef, "reservedStock", newReserved)
+
+                                if (currentStock != null) {
+                                    val newStock = currentStock + quantity
+                                    transaction.update(productDocRef, "stock", newStock)
+                                    transaction.update(productDocRef, "isAvailable", true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            null
+        }.await()
     }
 
     fun getOrdersByBuyerFlow(buyerId: String): Flow<List<OrderEntity>> = callbackFlow {
@@ -135,13 +183,45 @@ class OrderRemoteDataSource @Inject constructor(
         orderId: String,
         pinVerifiedAt: Long
     ) {
-        ordersCollection.document(orderId).update(
-            mapOf(
-                "status" to "COMPLETED",
-                "isPinVerified" to true,
-                "pinVerifiedAt" to pinVerifiedAt,
-                "updatedAt" to pinVerifiedAt
+        val orderDocRef = ordersCollection.document(orderId)
+
+        firestore.runTransaction { transaction ->
+            val orderSnapshot = transaction.get(orderDocRef)
+            if (!orderSnapshot.exists()) {
+                throw Exception("La orden no existe")
+            }
+
+            val currentStatus = orderSnapshot.getString("status") ?: ""
+            val isAlreadyVerified = orderSnapshot.getBoolean("isPinVerified") ?: false
+
+            if (currentStatus == "COMPLETED" && isAlreadyVerified) {
+                return@runTransaction null
+            }
+
+            val productId = orderSnapshot.getString("productId") ?: ""
+            val quantity = (orderSnapshot.getLong("quantity") ?: 1L).toInt()
+
+            transaction.update(
+                orderDocRef,
+                mapOf(
+                    "status" to "COMPLETED",
+                    "isPinVerified" to true,
+                    "pinVerifiedAt" to pinVerifiedAt,
+                    "updatedAt" to pinVerifiedAt
+                )
             )
-        ).await()
+
+            if (productId.isNotBlank() && currentStatus != "COMPLETED") {
+                val productDocRef = productsCollection.document(productId)
+                val productSnapshot = transaction.get(productDocRef)
+
+                if (productSnapshot.exists()) {
+                    val currentReserved = productSnapshot.getLong("reservedStock") ?: 0L
+                    val newReserved = maxOf(0L, currentReserved - quantity)
+                    transaction.update(productDocRef, "reservedStock", newReserved)
+                }
+            }
+            null
+        }.await()
     }
 }
