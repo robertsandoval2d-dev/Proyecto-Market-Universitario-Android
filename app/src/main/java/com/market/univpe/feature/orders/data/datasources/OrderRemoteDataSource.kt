@@ -6,6 +6,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import com.market.univpe.feature.orders.data.models.MeetingPointEntity
 import javax.inject.Inject
 
 class OrderRemoteDataSource @Inject constructor(
@@ -115,5 +116,32 @@ class OrderRemoteDataSource @Inject constructor(
                 }
             }
         awaitClose { subscription.remove() }
+    }
+
+    suspend fun updateMeetingPoint(
+        orderId: String,
+        meetingPoint: MeetingPointEntity,
+        updatedAt: Long
+    ) {
+        ordersCollection.document(orderId).update(
+            mapOf(
+                "meetingPoint" to meetingPoint,
+                "updatedAt" to updatedAt
+            )
+        ).await()
+    }
+
+    suspend fun confirmDeliveryWithPin(
+        orderId: String,
+        pinVerifiedAt: Long
+    ) {
+        ordersCollection.document(orderId).update(
+            mapOf(
+                "status" to "COMPLETED",
+                "isPinVerified" to true,
+                "pinVerifiedAt" to pinVerifiedAt,
+                "updatedAt" to pinVerifiedAt
+            )
+        ).await()
     }
 }

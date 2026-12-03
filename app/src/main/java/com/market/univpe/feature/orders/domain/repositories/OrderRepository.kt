@@ -1,8 +1,9 @@
 package com.market.univpe.feature.orders.domain.repositories
 
+import com.market.univpe.feature.orders.domain.models.MeetingPoint
+import com.market.univpe.feature.orders.domain.models.Message
 import com.market.univpe.feature.orders.domain.models.Order
 import com.market.univpe.feature.orders.domain.models.OrderStatus
-import com.market.univpe.feature.orders.domain.models.Message
 import kotlinx.coroutines.flow.Flow
 
 interface OrderRepository {
@@ -20,6 +21,10 @@ interface OrderRepository {
     fun getOrdersBySeller(sellerId: String): Flow<List<Order>>
 
     suspend fun updateOrderStatus(orderId: String, newStatus: OrderStatus): Result<Unit>
+
+    suspend fun updateMeetingPoint(orderId: String, meetingPoint: MeetingPoint): Result<Unit>
+
+    suspend fun confirmDeliveryWithPin(orderId: String): Result<Unit>
 
     suspend fun sendTextMessage(message: Message): Result<Unit>
     suspend fun sendVoiceMessage(message: Message, localAudioUri: android.net.Uri): Result<Unit>

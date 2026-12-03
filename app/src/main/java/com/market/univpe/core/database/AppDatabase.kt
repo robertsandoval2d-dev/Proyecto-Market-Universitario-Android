@@ -2,6 +2,8 @@ package com.market.univpe.core.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.market.univpe.feature.business.data.datasources.BusinessDao
 import com.market.univpe.feature.business.data.datasources.ProductDao
 import com.market.univpe.feature.business.data.models.BusinessRoomEntity
@@ -26,7 +28,7 @@ import com.market.univpe.feature.user.data.models.UserRoomEntity
         ReviewRoomEntity::class,
         MessageRoomEntity::class,
         ReportRoomEntity::class
-    ], 
+    ],
     version = 13,
     exportSchema = false
 )
@@ -38,4 +40,19 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reviewDao(): ReviewDao
     abstract fun messageDao(): MessageDao
     abstract fun reportDao(): ReportDao
+
+    companion object {
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE orders ADD COLUMN meeting_latitude REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN meeting_longitude REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN meeting_referenceName TEXT")
+                db.execSQL("ALTER TABLE orders ADD COLUMN meeting_addressDetail TEXT")
+                db.execSQL("ALTER TABLE orders ADD COLUMN meeting_isWithinCampus INTEGER")
+                db.execSQL("ALTER TABLE orders ADD COLUMN deliveryPin TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE orders ADD COLUMN isPinVerified INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE orders ADD COLUMN pinVerifiedAt INTEGER")
+            }
+        }
+    }
 }

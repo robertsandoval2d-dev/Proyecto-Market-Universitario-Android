@@ -4,9 +4,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -36,58 +42,15 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.market.univpe.core.theme.MarketUniversitarioTheme
-import com.market.univpe.feature.orders.domain.models.Order
 import com.market.univpe.feature.orders.domain.models.Message
+import com.market.univpe.feature.orders.domain.models.OrderStatus
+import com.market.univpe.feature.orders.ui.components.BuyerDeliveryPinCard
+import com.market.univpe.feature.orders.ui.components.CampusMeetingPointPickerDialog
+import com.market.univpe.feature.orders.ui.components.SafeMeetingPointCard
+import com.market.univpe.feature.orders.ui.components.VerifyDeliveryPinDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-// Mock de Order
-val mockOrder = Order(
-    id = "order_1001",
-    buyerId = "user_jack",
-    buyerName = "Jack",
-    sellerId = "seller_gadget",
-    businessId = "bus_gadget",
-    businessName = "La Esquina del Gadget",
-    productName = "Audífono Bluetooth",
-    productPrice = 89.90,
-    quantity = 1,
-    totalPrice = 89.90
-)
-
-// Mock de lista de mensajes usando la entidad Message
-val mockMessages = listOf(
-    Message(
-        id = "1",
-        orderId = mockOrder.id,
-        senderId = mockOrder.sellerId,
-        text = "Hola Jack, ¡estamos listos para ayudarte con tu emprendimiento!",
-        createdAt = 1716130860000L // 10:01 AM
-    ),
-    Message(
-        id = "2",
-        orderId = mockOrder.id,
-        senderId = mockOrder.buyerId,
-        text = "¡Hola! Vi sus nuevos dispositivos. ¿Tienen el audífono en negro?",
-        createdAt = 1716130920000L // 10:02 AM
-    ),
-    Message(
-        id = "3",
-        orderId = mockOrder.id,
-        senderId = mockOrder.sellerId,
-        text = "¡Claro que sí! Tenemos en stock. ¿Te gustaría ordenar uno?",
-        createdAt = 1716130980000L // 10:03 AM
-    ),
-    Message(
-        id = "4",
-        orderId = mockOrder.id,
-        senderId = mockOrder.buyerId,
-        type = "AUDIO",
-        audioUrl = "aa",
-        createdAt = 1716130980000L // 10:03 AM
-    )
-)
 
 @Composable
 fun OrderChatRoute(
@@ -111,6 +74,18 @@ fun OrderChatScreen(
     onBackClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val isBuyer = state.order.buyerId == state.currentUserId
+    var isSafePanelExpanded by remember { mutableStateOf(true) }
+    var showMapPicker by remember { mutableStateOf(false) }
+    var showPinDialog by remember { mutableStateOf(false) }
+
+    // Cierra automáticamente el diálogo de PIN si la verificación tuvo éxito
+    LaunchedEffect(state.order.isPinVerified, state.order.status) {
+        if (state.order.isPinVerified || state.order.status == OrderStatus.COMPLETED) {
+            showPinDialog = false
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -123,12 +98,21 @@ fun OrderChatScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = state.order.businessName,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Column {
+                        Text(
+                            text = if (isBuyer) state.order.businessName else state.order.buyerName,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (state.order.productName.isNotBlank()) {
+                            Text(
+                                text = "${state.order.productName} · S/ ${"%.2f".format(state.order.totalPrice)}",
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = {
@@ -170,24 +154,147 @@ fun OrderChatScreen(
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(state.messages) { message ->
-                val isFromMe = message.senderId == state.currentUserId
-                MessageBubble(
-                    message = message,
-                    isFromMe = isFromMe,
-                    playingAudioUrl = state.playingAudioUrl,
-                    onPlayAudio = { url -> onEvent(OrderChatEvent.PlayAudio(url)) },
-                    onStopAudio = { onEvent(OrderChatEvent.StopAudio) }
-                )
+            // Panel desplegable de Encuentro Seguro UNMSM y Validación por PIN
+            if (state.order.id.isNotBlank()) {
+                Surface(
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isSafePanelExpanded = !isSafePanelExpanded }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Entrega segura UNMSM",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isSafePanelExpanded) {
+                                    Icons.Default.ExpandLess
+                                } else {
+                                    Icons.Default.ExpandMore
+                                },
+                                contentDescription = if (isSafePanelExpanded) "Ocultar" else "Mostrar"
+                            )
+                        }
+
+                        AnimatedVisibility(visible = isSafePanelExpanded) {
+                            Column(
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SafeMeetingPointCard(
+                                    order = state.order,
+                                    isBuyer = isBuyer,
+                                    onEditMeetingPointClick = { showMapPicker = true }
+                                )
+
+                                if (isBuyer) {
+                                    BuyerDeliveryPinCard(
+                                        deliveryPin = state.order.deliveryPin,
+                                        isPinVerified = state.order.isPinVerified
+                                    )
+                                } else if (
+                                    state.order.status in setOf(
+                                        OrderStatus.PREPARING,
+                                        OrderStatus.READY_FOR_PICKUP
+                                    ) && !state.order.isPinVerified
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            if (state.order.deliveryPin.isBlank()) {
+                                                onEvent(OrderChatEvent.CompleteLegacyOrder)
+                                            } else {
+                                                showPinDialog = true
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Completar entrega con PIN")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
+
+            // Lista de mensajes del chat
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(state.messages) { message ->
+                    val isFromMe = message.senderId == state.currentUserId
+                    MessageBubble(
+                        message = message,
+                        isFromMe = isFromMe,
+                        playingAudioUrl = state.playingAudioUrl,
+                        onPlayAudio = { url -> onEvent(OrderChatEvent.PlayAudio(url)) },
+                        onStopAudio = { onEvent(OrderChatEvent.StopAudio) }
+                    )
+                }
+            }
+        }
+
+        if (showMapPicker) {
+            CampusMeetingPointPickerDialog(
+                initialMeetingPoint = state.order.meetingPoint,
+                isSaving = state.isUpdatingMeetingPoint,
+                onDismiss = { showMapPicker = false },
+                onConfirm = { newPoint ->
+                    onEvent(OrderChatEvent.UpdateMeetingPoint(newPoint))
+                    showMapPicker = false
+                }
+            )
+        }
+
+        if (showPinDialog) {
+            VerifyDeliveryPinDialog(
+                isVerifying = state.isVerifyingPin,
+                errorMessage = state.pinError,
+                onDismiss = {
+                    onEvent(OrderChatEvent.ClearPinError)
+                    showPinDialog = false
+                },
+                onConfirmPin = { enteredPin ->
+                    onEvent(OrderChatEvent.VerifyDeliveryPin(enteredPin))
+                }
+            )
         }
     }
 }
@@ -274,16 +381,14 @@ fun ChatInputBar(
     onStartRecording: () -> Unit,
     onStopRecording: () -> Unit
 ) {
-    val micTint = if (isRecording) Color.Red else MaterialTheme.colorScheme.primary
     val haptic = LocalHapticFeedback.current
 
-    // Animaciones para que el cambio sea suave
     val micScale by animateFloatAsState(
         targetValue = if (isRecording) 1.5f else 1f,
         label = "micScale"
     )
     val micColor by animateColorAsState(
-        targetValue = if (isRecording) Color.Red else Color.Gray, // Puedes cambiar Red por tu BrandPrimary
+        targetValue = if (isRecording) Color.Red else Color.Gray,
         label = "micColor"
     )
     val micBgColor by animateColorAsState(
@@ -302,19 +407,16 @@ fun ChatInputBar(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .background(color = micBgColor, shape = CircleShape) // Fondo sutil al presionar
+                .background(color = micBgColor, shape = CircleShape)
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onPress = {
-                            // 1. Cuando el usuario toca (Mantiene presionado)
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress) // Pequeña vibración
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onStartRecording()
 
                             try {
-                                // Espera hasta que el usuario suelte el dedo
                                 awaitRelease()
                             } finally {
-                                // 2. Cuando el usuario suelta o cancela el gesto
                                 onStopRecording()
                             }
                         }
@@ -325,10 +427,10 @@ fun ChatInputBar(
             Icon(
                 imageVector = Icons.Default.Mic,
                 contentDescription = "Grabar audio",
-                tint = micColor, // Cambia de gris a rojo
+                tint = micColor,
                 modifier = Modifier
                     .size(24.dp)
-                    .scale(micScale) // Crece un 50% al mantener presionado
+                    .scale(micScale)
             )
         }
 

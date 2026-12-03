@@ -8,10 +8,14 @@ import androidx.lifecycle.viewModelScope
 import com.market.univpe.feature.auth.domain.usecases.GetCurrentUserIdUseCase
 import com.market.univpe.feature.orders.domain.repositories.AudioPlayer
 import com.market.univpe.feature.orders.domain.repositories.AudioRecorder
+import com.market.univpe.feature.orders.domain.repositories.OrderRepository
 import com.market.univpe.feature.orders.domain.usecases.GetMessagesForOrderUseCase
 import com.market.univpe.feature.orders.domain.usecases.GetOrderUseCase
 import com.market.univpe.feature.orders.domain.usecases.SendTextMessageUseCase
 import com.market.univpe.feature.orders.domain.usecases.SendVoiceMessageUseCase
+import com.market.univpe.feature.orders.domain.usecases.UpdateMeetingPointUseCase
+import com.market.univpe.feature.orders.domain.usecases.VerifyOrderPinUseCase
+import com.market.univpe.feature.orders.domain.models.OrderStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,6 +34,9 @@ class OrderChatViewModel @Inject constructor(
     private val sendTextMessageUseCase: SendTextMessageUseCase,
     private val sendVoiceMessageUseCase: SendVoiceMessageUseCase,
     private val getCurrentUserIdUseCase: GetCurrentUserIdUseCase,
+    private val updateMeetingPointUseCase: UpdateMeetingPointUseCase,
+    private val verifyOrderPinUseCase: VerifyOrderPinUseCase,
+    private val orderRepository: OrderRepository,
     private val audioRecorder: AudioRecorder,
     private val audioPlayer: AudioPlayer,
     savedStateHandle: SavedStateHandle
@@ -57,10 +64,19 @@ class OrderChatViewModel @Inject constructor(
     }
 
     private fun loadOrder() {
+        // 1. Carga inmediata desde Room (Offline-first)
         viewModelScope.launch {
-            getOrderUseCase(orderId).collect { order ->
-                if (order != null) {
-                    _state.update { it.copy(order = order) }
+            val localOrder = orderRepository.getOrderById(orderId)
+            if (localOrder != null) {
+                _state.update { it.copy(order = localOrder) }
+            }
+        }
+
+        // 2. Escucha en tiempo real desde Firestore
+        viewModelScope.launch {
+            getOrderUseCase(orderId).collect { remoteOrder ->
+                if (remoteOrder != null) {
+                    _state.update { it.copy(order = remoteOrder) }
                 }
             }
         }
@@ -91,6 +107,70 @@ class OrderChatViewModel @Inject constructor(
             }
             is OrderChatEvent.BackClicked -> {
                 // Manejado en la navegación de UI
+            }
+            is OrderChatEvent.UpdateMeetingPoint -> {
+                viewModelScope.launch {
+                    _state.update { it.copy(isUpdatingMeetingPoint = true) }
+                    updateMeetingPointUseCase(state.value.order.id, event.meetingPoint)
+                        .onSuccess {
+                            val updated = orderRepository.getOrderById(state.value.order.id) ?: state.value.order
+                            _state.update { it.copy(order = updated, isUpdatingMeetingPoint = false) }
+
+                            sendTextMessageUseCase(
+                                orderId = updated.id,
+                                senderId = state.value.currentUserId,
+                                text = "📍 Propongo este punto de encuentro en UNMSM: ${event.meetingPoint.referenceName}"
+                            )
+                        }
+                        .onFailure { error ->
+                            _state.update {
+                                it.copy(
+                                    isUpdatingMeetingPoint = false,
+                                    error = error.message ?: "No se pudo actualizar el punto de encuentro"
+                                )
+                            }
+                        }
+                }
+            }
+
+            is OrderChatEvent.VerifyDeliveryPin -> {
+                viewModelScope.launch {
+                    _state.update { it.copy(isVerifyingPin = true, pinError = null) }
+                    verifyOrderPinUseCase(state.value.order.id, event.pin)
+                        .onSuccess {
+                            val updated = orderRepository.getOrderById(state.value.order.id) ?: state.value.order
+                            _state.update {
+                                it.copy(order = updated, isVerifyingPin = false, pinError = null)
+                            }
+                        }
+                        .onFailure { error ->
+                            _state.update {
+                                it.copy(
+                                    isVerifyingPin = false,
+                                    pinError = error.message ?: "PIN incorrecto"
+                                )
+                            }
+                        }
+                }
+            }
+
+            is OrderChatEvent.CompleteLegacyOrder -> {
+                viewModelScope.launch {
+                    orderRepository.updateOrderStatus(state.value.order.id, OrderStatus.COMPLETED)
+                        .onSuccess {
+                            val updated = orderRepository.getOrderById(state.value.order.id) ?: state.value.order
+                            _state.update { it.copy(order = updated) }
+                        }
+                        .onFailure { error ->
+                            _state.update {
+                                it.copy(error = error.message ?: "No se pudo completar el pedido")
+                            }
+                        }
+                }
+            }
+
+            is OrderChatEvent.ClearPinError -> {
+                _state.update { it.copy(pinError = null) }
             }
         }
     }

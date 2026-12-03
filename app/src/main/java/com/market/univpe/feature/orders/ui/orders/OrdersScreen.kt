@@ -25,6 +25,7 @@ import coil.request.ImageRequest
 import com.market.univpe.core.theme.MarketUniversitarioTheme
 import com.market.univpe.feature.orders.domain.models.Order
 import com.market.univpe.feature.orders.domain.models.OrderStatus
+import com.market.univpe.feature.orders.ui.components.VerifyDeliveryPinDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -123,6 +124,7 @@ fun OrdersScreen(
                 items(state.currentOrders) { order ->
                     OrderCard(
                         order = order,
+                        state = state,
                         onEvent = onEvent,
                         onNavigateToChat = onNavigateToChat,
                         onRateClick = { selectedOrderForRating = it },
@@ -160,6 +162,7 @@ fun OrdersScreen(
 @Composable
 fun OrderCard(
     order: Order,
+    state: OrdersState,
     onEvent: (OrdersEvent) -> Unit,
     onNavigateToChat: (String) -> Unit,
     onRateClick: (Order) -> Unit,
@@ -168,6 +171,13 @@ fun OrderCard(
     var showAcceptDialog by remember { mutableStateOf(false) }
     var showRejectDialog by remember { mutableStateOf(false) }
     var showCompleteDialog by remember { mutableStateOf(false) }
+    var showPinDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(order.isPinVerified, order.status) {
+        if (order.isPinVerified || order.status == OrderStatus.COMPLETED) {
+            showPinDialog = false
+        }
+    }
 
     if (showAcceptDialog) {
         AlertDialog(
@@ -231,6 +241,20 @@ fun OrderCard(
                 TextButton(onClick = { showCompleteDialog = false }) {
                     Text("Cancelar")
                 }
+            }
+        )
+    }
+
+    if (showPinDialog) {
+        VerifyDeliveryPinDialog(
+            isVerifying = state.isVerifyingPin,
+            errorMessage = state.pinError,
+            onDismiss = {
+                onEvent(OrdersEvent.ClearPinError)
+                showPinDialog = false
+            },
+            onConfirmPin = { enteredPin ->
+                onEvent(OrdersEvent.VerifyDeliveryPin(order.id, enteredPin))
             }
         )
     }
@@ -403,7 +427,14 @@ fun OrderCard(
                             Text("Rechazar")
                         }
                         Button(
-                            onClick = { showCompleteDialog = true },
+                            onClick = {
+                                if (order.deliveryPin.isNotBlank()) {
+                                    onEvent(OrdersEvent.ClearPinError)
+                                    showPinDialog = true
+                                } else {
+                                    showCompleteDialog = true
+                                }
+                            },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.secondary
                             ),

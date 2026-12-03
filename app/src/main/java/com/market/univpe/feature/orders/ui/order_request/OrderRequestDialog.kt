@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.AlertDialog
@@ -26,12 +27,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +49,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
+import com.market.univpe.feature.orders.domain.models.MeetingPoint
 import com.market.univpe.feature.orders.domain.models.ProductRequest
+import com.market.univpe.feature.orders.ui.components.CampusMeetingPointPickerDialog
 
 @Composable
 fun OrderRequestDialogRoute(
@@ -122,14 +129,17 @@ fun OrderRequestDialog(
                         onEvent(OrderRequestEvent.Dismiss)
                         onDismiss()
                     },
-                    onQuantityChanged = {
-                        quantity -> onEvent(OrderRequestEvent.QuantityChanged(quantity)) },
-                    onNoteChanged = {
-                        note -> onEvent(OrderRequestEvent.NoteChanged(note)) },
-                    onConfirmOrder = {
+                    onQuantityChanged = { quantity ->
+                        onEvent(OrderRequestEvent.QuantityChanged(quantity))
+                    },
+                    onNoteChanged = { note ->
+                        onEvent(OrderRequestEvent.NoteChanged(note))
+                    },
+                    onConfirmOrder = { selectedMeetingPoint ->
                         val finalRequest = product.copy(
                             quantity = state.quantity,
-                            note = state.note
+                            note = state.note,
+                            meetingPoint = selectedMeetingPoint
                         )
                         onEvent(OrderRequestEvent.RequestOrder(finalRequest))
                     }
@@ -147,9 +157,11 @@ fun OrderRequestAlertDialog(
     onDismiss: () -> Unit,
     onQuantityChanged: (Int) -> Unit,
     onNoteChanged: (String) -> Unit,
-    onConfirmOrder: () -> Unit
+    onConfirmOrder: (MeetingPoint?) -> Unit
 ) {
     val totalPrice = product.price * quantity
+    var selectedMeetingPoint by remember { mutableStateOf(product.meetingPoint) }
+    var showMapPicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -218,7 +230,7 @@ fun OrderRequestAlertDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -253,7 +265,7 @@ fun OrderRequestAlertDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -269,13 +281,34 @@ fun OrderRequestAlertDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Selector de punto de encuentro seguro en UNMSM
+                OutlinedButton(
+                    onClick = { showMapPicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = selectedMeetingPoint?.referenceName ?: "Elegir punto en UNMSM",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = note,
                     onValueChange = onNoteChanged,
                     label = { Text("Nota para el emprendedor (opcional)") },
-                    placeholder = { Text("Ej: Entregar en la biblioteca a las 3pm") },
+                    placeholder = { Text("Ej: Nos vemos a las 3:00 pm") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = false,
                     maxLines = 3,
@@ -286,7 +319,7 @@ fun OrderRequestAlertDialog(
         },
         confirmButton = {
             Button(
-                onClick = onConfirmOrder,
+                onClick = { onConfirmOrder(selectedMeetingPoint) },
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Enviar Solicitud")
@@ -298,6 +331,17 @@ fun OrderRequestAlertDialog(
             }
         }
     )
+
+    if (showMapPicker) {
+        CampusMeetingPointPickerDialog(
+            initialMeetingPoint = selectedMeetingPoint,
+            onDismiss = { showMapPicker = false },
+            onConfirm = { pickedPoint ->
+                selectedMeetingPoint = pickedPoint
+                showMapPicker = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -319,7 +363,7 @@ fun OrderRequestSuccessDialog(onDismiss: () -> Unit) {
         title = { Text("¡Solicitud enviada!") },
         text = {
             Text(
-                "Tu solicitud fue enviada correctamente. " +
+                "Tu solicitud fue enviada correctamente con su PIN de seguridad. " +
                         "El vendedor podrá revisarla y responderte."
             )
         }

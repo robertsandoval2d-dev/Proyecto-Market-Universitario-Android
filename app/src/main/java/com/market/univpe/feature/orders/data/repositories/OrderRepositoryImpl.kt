@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.market.univpe.feature.orders.domain.models.MeetingPoint
 
 class OrderRepositoryImpl @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -226,5 +227,59 @@ class OrderRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    override suspend fun updateMeetingPoint(
+        orderId: String,
+        meetingPoint: MeetingPoint
+    ): Result<Unit> {
+        return try {
+            localDataSource.getOrderById(orderId)
+                ?: return Result.failure(Exception("Pedido no encontrado localmente"))
+
+            localDataSource.updateMeetingPoint(
+                orderId = orderId,
+                latitude = meetingPoint.latitude,
+                longitude = meetingPoint.longitude,
+                referenceName = meetingPoint.referenceName,
+                addressDetail = meetingPoint.addressDetail,
+                isWithinCampus = meetingPoint.isWithinCampus
+            )
+
+            enqueueOrderSyncWorker()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun confirmDeliveryWithPin(orderId: String): Result<Unit> {
+        return try {
+            localDataSource.getOrderById(orderId)
+                ?: return Result.failure(Exception("Pedido no encontrado localmente"))
+
+            localDataSource.confirmDeliveryWithPin(orderId)
+
+            enqueueOrderSyncWorker()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun enqueueOrderSyncWorker() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val workRequest = OneTimeWorkRequestBuilder<SyncOrderWorker>()
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "sync_orders_work",
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            workRequest
+        )
     }
 }

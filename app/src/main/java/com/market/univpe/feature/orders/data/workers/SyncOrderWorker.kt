@@ -9,6 +9,7 @@ import com.market.univpe.feature.business.domain.repositories.ProductRepository
 import com.market.univpe.feature.orders.data.datasources.OrderLocalDataSource
 import com.market.univpe.feature.orders.data.datasources.OrderRemoteDataSource
 import com.market.univpe.feature.orders.data.models.toDomain
+import com.market.univpe.feature.orders.data.models.toEntity
 import com.market.univpe.feature.orders.domain.models.OrderStatus
 import com.market.univpe.feature.recomendation.domain.models.InteractionType
 import com.market.univpe.feature.recomendation.domain.repositories.InteractionRepository
@@ -36,8 +37,38 @@ class SyncOrderWorker @AssistedInject constructor(
 
             for (roomEntity in unsyncedOrders) {
                 val order = roomEntity.toDomain()
-                Log.d(TAG, "Syncing order status update: ${order.id} -> ${order.status}")
-                remoteDataSource.updateOrderStatus(order.id, order.status.name)
+
+                when {
+                    // 1. Vendedor completó la entrega verificando el PIN de 4 dígitos
+                    order.status == OrderStatus.COMPLETED && order.isPinVerified -> {
+                        Log.d(TAG, "Syncing PIN-verified completion: ${order.id}")
+                        remoteDataSource.confirmDeliveryWithPin(
+                            orderId = order.id,
+                            pinVerifiedAt = order.pinVerifiedAt ?: order.updatedAt
+                        )
+                    }
+
+                    // 2. Comprador o vendedor actualizó el punto de encuentro mientras el pedido sigue activo
+                    order.meetingPoint != null &&
+                            order.status in listOf(
+                        OrderStatus.PENDING,
+                        OrderStatus.PREPARING,
+                        OrderStatus.READY_FOR_PICKUP
+                    ) -> {
+                        Log.d(TAG, "Syncing meeting point update: ${order.id}")
+                        remoteDataSource.updateMeetingPoint(
+                            orderId = order.id,
+                            meetingPoint = order.meetingPoint.toEntity(),
+                            updatedAt = order.updatedAt
+                        )
+                    }
+
+                    // 3. Actualización estándar de estado (PREPARING, READY_FOR_PICKUP, REJECTED o legado)
+                    else -> {
+                        Log.d(TAG, "Syncing order status update: ${order.id} -> ${order.status}")
+                        remoteDataSource.updateOrderStatus(order.id, order.status.name)
+                    }
+                }
 
                 // Si la orden está completada, sincronizamos los affinityScores del comprador en Firestore
                 if (order.status == OrderStatus.COMPLETED && order.buyerId.isNotBlank() && order.productId.isNotBlank()) {

@@ -17,6 +17,8 @@ data class OrdersState(
     val currentUserId: String = "",
     val currentUserName: String = "",
     val isLoading: Boolean = false,
+    val isVerifyingPin: Boolean = false,
+    val pinError: String? = null,
     val errorMessage: String? = null
 ) {
     val currentOrders: List<Order>
@@ -30,4 +32,6 @@ sealed interface OrdersEvent {
     data class AcceptOrder(val orderId: String) : OrdersEvent
     data class RejectOrder(val orderId: String) : OrdersEvent
     data class CompleteOrder(val orderId: String) : OrdersEvent
+    data class VerifyDeliveryPin(val orderId: String, val pin: String) : OrdersEvent
+    object ClearPinError : OrdersEvent
 }

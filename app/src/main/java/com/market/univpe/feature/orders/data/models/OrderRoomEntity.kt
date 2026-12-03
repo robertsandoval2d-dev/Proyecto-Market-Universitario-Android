@@ -1,9 +1,35 @@
 package com.market.univpe.feature.orders.data.models
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.market.univpe.feature.orders.domain.models.MeetingPoint
 import com.market.univpe.feature.orders.domain.models.Order
 import com.market.univpe.feature.orders.domain.models.OrderStatus
+
+data class MeetingPointRoomEmbedded(
+    val latitude: Double,
+    val longitude: Double,
+    val referenceName: String,
+    val addressDetail: String,
+    val isWithinCampus: Boolean
+)
+
+fun MeetingPoint.toRoomEmbedded() = MeetingPointRoomEmbedded(
+    latitude = this.latitude,
+    longitude = this.longitude,
+    referenceName = this.referenceName,
+    addressDetail = this.addressDetail,
+    isWithinCampus = this.isWithinCampus
+)
+
+fun MeetingPointRoomEmbedded.toDomain() = MeetingPoint(
+    latitude = this.latitude,
+    longitude = this.longitude,
+    referenceName = this.referenceName,
+    addressDetail = this.addressDetail,
+    isWithinCampus = this.isWithinCampus
+)
 
 @Entity(tableName = "orders")
 data class OrderRoomEntity(
@@ -21,6 +47,11 @@ data class OrderRoomEntity(
     val quantity: Int,
     val totalPrice: Double,
     val note: String,
+    @Embedded(prefix = "meeting_")
+    val meetingPoint: MeetingPointRoomEmbedded? = null,
+    val deliveryPin: String = "",
+    val isPinVerified: Boolean = false,
+    val pinVerifiedAt: Long? = null,
     val status: String,
     val createdAt: Long,
     val updatedAt: Long,
@@ -43,6 +74,10 @@ fun Order.toRoomEntity(isSynced: Boolean = true) = OrderRoomEntity(
     quantity = this.quantity,
     totalPrice = this.totalPrice,
     note = this.note,
+    meetingPoint = this.meetingPoint?.toRoomEmbedded(),
+    deliveryPin = this.deliveryPin,
+    isPinVerified = this.isPinVerified,
+    pinVerifiedAt = this.pinVerifiedAt,
     status = this.status.name,
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
@@ -65,6 +100,10 @@ fun OrderRoomEntity.toDomain() = Order(
     quantity = this.quantity,
     totalPrice = this.totalPrice,
     note = this.note,
+    meetingPoint = this.meetingPoint?.toDomain(),
+    deliveryPin = this.deliveryPin,
+    isPinVerified = this.isPinVerified,
+    pinVerifiedAt = this.pinVerifiedAt,
     status = try { OrderStatus.valueOf(this.status) } catch (_: Exception) { OrderStatus.PENDING },
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,

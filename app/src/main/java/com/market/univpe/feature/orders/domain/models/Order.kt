@@ -24,6 +24,12 @@ data class Order(
     val totalPrice: Double = 0.0,
     val note: String = "",
 
+    // Encuentro Seguro y Validación por PIN
+    val meetingPoint: MeetingPoint? = null,
+    val deliveryPin: String = "",
+    val isPinVerified: Boolean = false,
+    val pinVerifiedAt: Long? = null,
+
     val status: OrderStatus = OrderStatus.PENDING,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),

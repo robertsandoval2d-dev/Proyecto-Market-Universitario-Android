@@ -1,8 +1,9 @@
 package com.market.univpe.feature.orders.data.models
 
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.PropertyName
 import com.market.univpe.feature.orders.domain.models.Order
 import com.market.univpe.feature.orders.domain.models.OrderStatus
-import com.google.firebase.firestore.DocumentId
 
 data class OrderEntity(
     @DocumentId val id: String = "",
@@ -23,7 +24,13 @@ data class OrderEntity(
     val totalPrice: Double = 0.0,
     val note: String = "",
 
-    val status: String = OrderStatus.PENDING.displayName,
+    val meetingPoint: MeetingPointEntity? = null,
+    val deliveryPin: String = "",
+    @get:PropertyName("isPinVerified") @set:PropertyName("isPinVerified")
+    var isPinVerified: Boolean = false,
+    val pinVerifiedAt: Long? = null,
+
+    val status: String = OrderStatus.PENDING.name,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -43,6 +50,10 @@ fun Order.toEntity() = OrderEntity(
     quantity = this.quantity,
     totalPrice = this.totalPrice,
     note = this.note,
+    meetingPoint = this.meetingPoint?.toEntity(),
+    deliveryPin = this.deliveryPin,
+    isPinVerified = this.isPinVerified,
+    pinVerifiedAt = this.pinVerifiedAt,
     status = this.status.name,
     createdAt = this.createdAt,
     updatedAt = this.updatedAt
@@ -63,6 +74,10 @@ fun OrderEntity.toDomain() = Order(
     quantity = this.quantity,
     totalPrice = this.totalPrice,
     note = this.note,
+    meetingPoint = this.meetingPoint?.toDomain(),
+    deliveryPin = this.deliveryPin,
+    isPinVerified = this.isPinVerified,
+    pinVerifiedAt = this.pinVerifiedAt,
     status = try { OrderStatus.valueOf(this.status) } catch (_: Exception) { OrderStatus.PENDING },
     createdAt = this.createdAt,
     updatedAt = this.updatedAt

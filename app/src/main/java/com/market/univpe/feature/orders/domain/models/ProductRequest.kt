@@ -8,5 +8,6 @@ data class ProductRequest(
     val price: Double,
     val imageUrl: String,
     val quantity: Int = 1,
-    val note: String = ""
+    val note: String = "",
+    val meetingPoint: MeetingPoint? = null
 )

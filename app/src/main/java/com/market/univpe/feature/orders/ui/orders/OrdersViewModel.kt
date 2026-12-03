@@ -8,13 +8,14 @@ import com.market.univpe.feature.orders.domain.models.OrderStatus
 import com.market.univpe.feature.orders.domain.usecases.GetMyPurchasesUseCase
 import com.market.univpe.feature.orders.domain.usecases.GetMySalesUseCase
 import com.market.univpe.feature.orders.domain.usecases.UpdateOrderStatusUseCase
+import com.market.univpe.feature.orders.domain.usecases.VerifyOrderPinUseCase
 import com.market.univpe.feature.user.domain.repositories.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.catch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -22,6 +23,7 @@ class OrdersViewModel @Inject constructor(
     private val getMyPurchasesUseCase: GetMyPurchasesUseCase,
     private val getMySalesUseCase: GetMySalesUseCase,
     private val updateOrderStatusUseCase: UpdateOrderStatusUseCase,
+    private val verifyOrderPinUseCase: VerifyOrderPinUseCase,
     private val userRepository: UserRepository,
     private val authRepository: AuthRepository
 ) : ViewModel() {
@@ -88,6 +90,27 @@ class OrdersViewModel @Inject constructor(
             is OrdersEvent.AcceptOrder -> updateOrderStatus(event.orderId, OrderStatus.PREPARING)
             is OrdersEvent.RejectOrder -> updateOrderStatus(event.orderId, OrderStatus.REJECTED)
             is OrdersEvent.CompleteOrder -> updateOrderStatus(event.orderId, OrderStatus.COMPLETED)
+            is OrdersEvent.VerifyDeliveryPin -> verifyDeliveryPin(event.orderId, event.pin)
+            is OrdersEvent.ClearPinError -> _state.update { it.copy(pinError = null) }
+        }
+    }
+
+    private fun verifyDeliveryPin(orderId: String, pin: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isVerifyingPin = true, pinError = null) }
+            verifyOrderPinUseCase(orderId, pin)
+                .onSuccess {
+                    _state.update { it.copy(isVerifyingPin = false, pinError = null) }
+                    loadUserAndOrders()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            isVerifyingPin = false,
+                            pinError = error.message ?: "PIN incorrecto"
+                        )
+                    }
+                }
         }
     }
 

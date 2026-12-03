@@ -29,4 +29,39 @@ interface OrderDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrder(order: OrderRoomEntity)
+
+    @Query("""
+    UPDATE orders 
+    SET meeting_latitude = :latitude,
+        meeting_longitude = :longitude,
+        meeting_referenceName = :referenceName,
+        meeting_addressDetail = :addressDetail,
+        meeting_isWithinCampus = :isWithinCampus,
+        updatedAt = :updatedAt,
+        isSynced = 0
+    WHERE id = :orderId
+""")
+    suspend fun updateMeetingPoint(
+        orderId: String,
+        latitude: Double,
+        longitude: Double,
+        referenceName: String,
+        addressDetail: String,
+        isWithinCampus: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query("""
+    UPDATE orders 
+    SET isPinVerified = 1,
+        pinVerifiedAt = :verifiedAt,
+        status = 'COMPLETED',
+        updatedAt = :verifiedAt,
+        isSynced = 0
+    WHERE id = :orderId
+""")
+    suspend fun confirmDeliveryWithPin(
+        orderId: String,
+        verifiedAt: Long = System.currentTimeMillis()
+    )
 }

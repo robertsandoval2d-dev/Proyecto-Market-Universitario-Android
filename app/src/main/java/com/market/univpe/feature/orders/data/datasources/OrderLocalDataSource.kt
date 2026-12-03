@@ -34,4 +34,26 @@ class OrderLocalDataSource @Inject constructor(
     suspend fun insertOrder(order: OrderRoomEntity) {
         orderDao.insertOrder(order)
     }
+
+    suspend fun updateMeetingPoint(
+        orderId: String,
+        latitude: Double,
+        longitude: Double,
+        referenceName: String,
+        addressDetail: String,
+        isWithinCampus: Boolean
+    ) {
+        orderDao.updateMeetingPoint(
+            orderId = orderId,
+            latitude = latitude,
+            longitude = longitude,
+            referenceName = referenceName,
+            addressDetail = addressDetail,
+            isWithinCampus = isWithinCampus
+        )
+    }
+
+    suspend fun confirmDeliveryWithPin(orderId: String) {
+        orderDao.confirmDeliveryWithPin(orderId = orderId)
+    }
 }

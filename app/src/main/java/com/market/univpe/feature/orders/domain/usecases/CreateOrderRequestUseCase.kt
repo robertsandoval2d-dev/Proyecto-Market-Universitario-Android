@@ -3,11 +3,12 @@ package com.market.univpe.feature.orders.domain.usecases
 import com.market.univpe.feature.auth.domain.repositories.AuthRepository
 import com.market.univpe.feature.business.domain.repositories.BusinessRepository
 import com.market.univpe.feature.orders.domain.models.Order
-import com.market.univpe.feature.orders.domain.models.ProductRequest
 import com.market.univpe.feature.orders.domain.models.OrderStatus
+import com.market.univpe.feature.orders.domain.models.ProductRequest
 import com.market.univpe.feature.orders.domain.repositories.OrderRepository
+import com.market.univpe.feature.orders.domain.utils.CampusGeofence
+import com.market.univpe.feature.orders.domain.utils.PinGenerator
 import com.market.univpe.feature.user.domain.repositories.UserRepository
-
 import javax.inject.Inject
 
 class CreateOrderRequestUseCase @Inject constructor(
@@ -17,7 +18,7 @@ class CreateOrderRequestUseCase @Inject constructor(
     private val authRepository: AuthRepository,
 ) {
     suspend operator fun invoke(request: ProductRequest): Result<Order> {
-        val uid = authRepository.getCurrentUserId()?: throw Exception("No se encontró el usuario actual")
+        val uid = authRepository.getCurrentUserId() ?: throw Exception("No se encontró el usuario actual")
         val clientInfo = userRepository.getUser(uid).fold(
             onSuccess = { client ->
                 client ?: throw Exception("No se encontró la información del cliente")
@@ -39,6 +40,16 @@ class CreateOrderRequestUseCase @Inject constructor(
             throw Exception("No puedes crear una orden para tu propio negocio")
         }
 
+        val validatedMeetingPoint = request.meetingPoint?.let { mp ->
+            if (mp.referenceName.isBlank()) {
+                throw Exception("Debes indicar una referencia para el punto de encuentro")
+            }
+            if (!CampusGeofence.isInsideUnmsmCampus(mp.latitude, mp.longitude)) {
+                throw Exception("El punto de encuentro debe estar dentro de Ciudad Universitaria (UNMSM)")
+            }
+            mp.copy(isWithinCampus = true)
+        }
+
         val order = Order(
             buyerId = clientInfo.id,
             buyerName = clientInfo.name,
@@ -57,10 +68,14 @@ class CreateOrderRequestUseCase @Inject constructor(
             totalPrice = request.quantity * request.price,
             note = request.note,
 
+            meetingPoint = validatedMeetingPoint,
+            deliveryPin = PinGenerator.generate(),
+            isPinVerified = false,
+            pinVerifiedAt = null,
+
             status = OrderStatus.PENDING
         )
 
         return orderRepository.createOrder(order)
     }
-
 }

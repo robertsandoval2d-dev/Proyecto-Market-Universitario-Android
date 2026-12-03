@@ -27,7 +27,10 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "market_universitario.db"
-        ).fallbackToDestructiveMigration().build()
+        )
+            .addMigrations(AppDatabase.MIGRATION_12_13)
+            .fallbackToDestructiveMigration()
+            .build()
     }
 
     @Provides
