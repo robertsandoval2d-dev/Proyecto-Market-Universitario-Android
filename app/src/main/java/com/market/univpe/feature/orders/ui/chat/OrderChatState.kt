@@ -1,6 +1,7 @@
 package com.market.univpe.feature.orders.ui.chat
 
 import android.net.Uri
+import com.market.univpe.feature.catalog.domain.models.Faculty
 import com.market.univpe.feature.orders.domain.models.MeetingPoint
 import com.market.univpe.feature.orders.domain.models.Order
 import com.market.univpe.feature.orders.domain.models.Message
@@ -16,6 +17,7 @@ data class OrderChatState(
     val error: String? = null,
     val isUpdatingMeetingPoint: Boolean = false,
     val isVerifyingPin: Boolean = false,
+    val locatedFaculties: List<Faculty> = emptyList(),
     val pinError: String? = null
 )
 

@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.market.univpe.feature.auth.domain.usecases.GetCurrentUserIdUseCase
+import com.market.univpe.feature.catalog.domain.usecases.ObserveFacultiesUseCase
 import com.market.univpe.feature.orders.domain.repositories.AudioPlayer
 import com.market.univpe.feature.orders.domain.repositories.AudioRecorder
 import com.market.univpe.feature.orders.domain.repositories.OrderRepository
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -36,6 +38,7 @@ class OrderChatViewModel @Inject constructor(
     private val getCurrentUserIdUseCase: GetCurrentUserIdUseCase,
     private val updateMeetingPointUseCase: UpdateMeetingPointUseCase,
     private val verifyOrderPinUseCase: VerifyOrderPinUseCase,
+    private val observeFacultiesUseCase: ObserveFacultiesUseCase,
     private val orderRepository: OrderRepository,
     private val audioRecorder: AudioRecorder,
     private val audioPlayer: AudioPlayer,
@@ -54,6 +57,18 @@ class OrderChatViewModel @Inject constructor(
         loadCurrentUser()
         loadOrder()
         loadMessages()
+        observeLocatedFaculties()
+    }
+
+    private fun observeLocatedFaculties() {
+        viewModelScope.launch {
+            observeFacultiesUseCase(onlyActive = true)
+                .catch { /* ignorar errores silenciosos */ }
+                .collect { faculties ->
+                    val located = faculties.filter { it.isActive && it.latitude != null && it.longitude != null }
+                    _state.update { it.copy(locatedFaculties = located) }
+                }
+        }
     }
 
     private fun loadCurrentUser() {

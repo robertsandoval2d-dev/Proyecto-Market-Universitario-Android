@@ -2,6 +2,7 @@ package com.market.univpe.feature.business.data.models
 
 import com.market.univpe.feature.business.domain.models.Business
 import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.PropertyName
 
 data class BusinessEntity(
     @DocumentId val id: String = "",
@@ -10,7 +11,8 @@ data class BusinessEntity(
     val description: String = "",
     val categories: List<String> = emptyList(),
     val bannerUrl: String? = null,
-    val isActive: Boolean = true,
+    @get:PropertyName("isActive") @set:PropertyName("isActive")
+    var isActive: Boolean = true,
     val strikes: Int = 0,
     val rating: Double = 0.0,
     val totalReviews: Int = 0,

@@ -115,7 +115,13 @@ fun AdminMainScreen(
                         rootNavController.navigate("admin_chat/$orderId")
                     },
                     onNavigateToModeration = {
-                        bottomNavController.navigate(AdminBottomNavItem.Moderation.route)
+                        bottomNavController.navigate(AdminBottomNavItem.Moderation.route) {
+                            popUpTo(bottomNavController.graph.startDestinationId) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 )
             }

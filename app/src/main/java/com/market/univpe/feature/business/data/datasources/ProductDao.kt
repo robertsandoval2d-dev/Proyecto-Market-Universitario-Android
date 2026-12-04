@@ -41,7 +41,7 @@ interface ProductDao {
     @Query("DELETE FROM products WHERE id = :productId")
     suspend fun deleteProduct(productId: String)
 
-    @Query("DELETE FROM products WHERE businessId = :businessId AND isSynced = 1 AND id NOT IN (:remoteIds)")
+    @Query("DELETE FROM products WHERE businessId = :businessId AND isNew = 0 AND id NOT IN (:remoteIds)")
     suspend fun deleteOrphanedProducts(businessId: String, remoteIds: List<String>)
 
     @Query("DELETE FROM products WHERE businessId = :businessId AND isSynced = 1")

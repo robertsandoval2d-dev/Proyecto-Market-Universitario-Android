@@ -38,11 +38,9 @@ class OrderRemoteDataSource @Inject constructor(
 
                 val newAvailable = currentAvailable - orderEntity.quantity
                 val newReserved = currentReserved + orderEntity.quantity
-                val isAvailable = newAvailable > 0
 
                 transaction.update(productDocRef, "stock", newAvailable)
                 transaction.update(productDocRef, "reservedStock", newReserved)
-                transaction.update(productDocRef, "isAvailable", isAvailable)
             } else {
                 // Stock ilimitado o indefinido -> Servicios
                 val newReserved = currentReserved + orderEntity.quantity
@@ -61,6 +59,7 @@ class OrderRemoteDataSource @Inject constructor(
         val orderDocRef = ordersCollection.document(orderId)
 
         firestore.runTransaction { transaction ->
+            // 1. TODAS LAS LECTURAS (READS) PRIMERO
             val orderSnapshot = transaction.get(orderDocRef)
             if (!orderSnapshot.exists()) {
                 Log.e("OrderRemoteDataSource", "Order does not exist: $orderId")
@@ -76,8 +75,11 @@ class OrderRemoteDataSource @Inject constructor(
 
             val productId = orderSnapshot.getString("productId") ?: ""
             val quantity = (orderSnapshot.getLong("quantity") ?: 1L).toInt()
-            Log.d("OrderRemoteDataSource", "Order details - productId: $productId, quantity: $quantity")
 
+            val productDocRef = if (productId.isNotBlank()) productsCollection.document(productId) else null
+            val productSnapshot = if (productDocRef != null) transaction.get(productDocRef) else null
+
+            // 2. TODAS LAS ESCRITURAS (WRITES) DESPUÉS DE LAS LECTURAS
             transaction.update(
                 orderDocRef,
                 mapOf(
@@ -86,54 +88,47 @@ class OrderRemoteDataSource @Inject constructor(
                 )
             )
 
-            if (productId.isNotBlank()) {
-                val productDocRef = productsCollection.document(productId)
-                val productSnapshot = transaction.get(productDocRef)
+            if (productDocRef != null && productSnapshot != null && productSnapshot.exists()) {
+                val currentReserved = productSnapshot.getLong("reservedStock") ?: 0L
+                val currentStock = productSnapshot.getLong("stock")
+                val currentSalesCount = productSnapshot.getLong("salesCount") ?: 0L
+                Log.d("OrderRemoteDataSource", "Product found: $productId, currentReserved: $currentReserved, currentStock: $currentStock, currentSalesCount: $currentSalesCount")
 
-                if (productSnapshot.exists()) {
-                    val currentReserved = productSnapshot.getLong("reservedStock") ?: 0L
-                    val currentStock = productSnapshot.getLong("stock")
-                    val currentSalesCount = productSnapshot.getLong("salesCount") ?: 0L
-                    Log.d("OrderRemoteDataSource", "Product found: $productId, currentReserved: $currentReserved, currentStock: $currentStock, currentSalesCount: $currentSalesCount")
-
-                    when (newStatus) {
-                        "COMPLETED" -> {
-                            if (currentStatus != "COMPLETED") {
-                                val newReserved = maxOf(0L, currentReserved - quantity)
-                                val newSalesCount = currentSalesCount + quantity
-                                Log.d("OrderRemoteDataSource", "Updating product for COMPLETED - newReserved: $newReserved, newSalesCount: $newSalesCount")
-                                transaction.update(
-                                    productDocRef,
-                                    mapOf(
-                                        "reservedStock" to newReserved,
-                                        "salesCount" to newSalesCount
-                                    )
+                when (newStatus) {
+                    "COMPLETED" -> {
+                        if (currentStatus != "COMPLETED") {
+                            val newReserved = maxOf(0L, currentReserved - quantity)
+                            val newSalesCount = currentSalesCount + quantity
+                            Log.d("OrderRemoteDataSource", "Updating product for COMPLETED - newReserved: $newReserved, newSalesCount: $newSalesCount")
+                            transaction.update(
+                                productDocRef,
+                                mapOf(
+                                    "reservedStock" to newReserved,
+                                    "salesCount" to newSalesCount
                                 )
-                            }
-                        }
-                        "REJECTED", "CANCELLED" -> {
-                            if (currentStatus != "REJECTED" && currentStatus != "CANCELLED") {
-                                val newReserved = maxOf(0L, currentReserved - quantity)
-                                Log.d("OrderRemoteDataSource", "Updating product for REJECTED/CANCELLED - newReserved: $newReserved")
-                                transaction.update(productDocRef, "reservedStock", newReserved)
-
-                                if (currentStock != null) {
-                                    val newStock = currentStock + quantity
-                                    Log.d("OrderRemoteDataSource", "Restoring stock for REJECTED/CANCELLED - newStock: $newStock")
-                                    transaction.update(productDocRef, "stock", newStock)
-                                    transaction.update(productDocRef, "isAvailable", true)
-                                }
-                            }
-                        }
-                        else -> {
-                            Log.d("OrderRemoteDataSource", "Status $newStatus does not trigger stock/reservedStock adjustments.")
+                            )
                         }
                     }
-                } else {
-                    Log.w("OrderRemoteDataSource", "Product document does not exist for productId: $productId")
+                    "REJECTED", "CANCELLED" -> {
+                        if (currentStatus != "REJECTED" && currentStatus != "CANCELLED") {
+                            val newReserved = maxOf(0L, currentReserved - quantity)
+                            val updates = mutableMapOf<String, Any>(
+                                "reservedStock" to newReserved
+                            )
+                            if (currentStock != null) {
+                                val newStock = currentStock + quantity
+                                updates["stock"] = newStock
+                            }
+                            Log.d("OrderRemoteDataSource", "Updating product for REJECTED/CANCELLED - newReserved: $newReserved")
+                            transaction.update(productDocRef, updates)
+                        }
+                    }
+                    else -> {
+                        Log.d("OrderRemoteDataSource", "Status $newStatus does not trigger stock/reservedStock adjustments.")
+                    }
                 }
             } else {
-                Log.w("OrderRemoteDataSource", "Product ID is blank for orderId: $orderId")
+                Log.w("OrderRemoteDataSource", "Product document does not exist for productId: $productId")
             }
             null
         }.await()
@@ -215,6 +210,7 @@ class OrderRemoteDataSource @Inject constructor(
         val orderDocRef = ordersCollection.document(orderId)
 
         firestore.runTransaction { transaction ->
+            // 1. FASE DE LECTURAS (READS) - Se ejecutan todas primero
             val orderSnapshot = transaction.get(orderDocRef)
             if (!orderSnapshot.exists()) {
                 Log.e("OrderRemoteDataSource", "Order does not exist in confirmDeliveryWithPin: $orderId")
@@ -232,8 +228,14 @@ class OrderRemoteDataSource @Inject constructor(
 
             val productId = orderSnapshot.getString("productId") ?: ""
             val quantity = (orderSnapshot.getLong("quantity") ?: 1L).toInt()
-            Log.d("OrderRemoteDataSource", "Order details - productId: $productId, quantity: $quantity")
 
+            val productDocRef = if (productId.isNotBlank() && currentStatus != "COMPLETED") {
+                productsCollection.document(productId)
+            } else null
+
+            val productSnapshot = if (productDocRef != null) transaction.get(productDocRef) else null
+
+            // 2. FASE DE ESCRITURAS (WRITES) - Se ejecutan después de todas las lecturas
             transaction.update(
                 orderDocRef,
                 mapOf(
@@ -244,26 +246,21 @@ class OrderRemoteDataSource @Inject constructor(
                 )
             )
 
-            if (productId.isNotBlank() && currentStatus != "COMPLETED") {
-                val productDocRef = productsCollection.document(productId)
-                val productSnapshot = transaction.get(productDocRef)
-
-                if (productSnapshot.exists()) {
-                    val currentReserved = productSnapshot.getLong("reservedStock") ?: 0L
-                    val currentSalesCount = productSnapshot.getLong("salesCount") ?: 0L
-                    val newReserved = maxOf(0L, currentReserved - quantity)
-                    val newSalesCount = currentSalesCount + quantity
-                    Log.d("OrderRemoteDataSource", "Updating product for pin confirmation - newReserved: $newReserved, newSalesCount: $newSalesCount")
-                    transaction.update(
-                        productDocRef,
-                        mapOf(
-                            "reservedStock" to newReserved,
-                            "salesCount" to newSalesCount
-                        )
+            if (productDocRef != null && productSnapshot != null && productSnapshot.exists()) {
+                val currentReserved = productSnapshot.getLong("reservedStock") ?: 0L
+                val currentSalesCount = productSnapshot.getLong("salesCount") ?: 0L
+                val newReserved = maxOf(0L, currentReserved - quantity)
+                val newSalesCount = currentSalesCount + quantity
+                Log.d("OrderRemoteDataSource", "Updating product for pin confirmation - newReserved: $newReserved, newSalesCount: $newSalesCount")
+                transaction.update(
+                    productDocRef,
+                    mapOf(
+                        "reservedStock" to newReserved,
+                        "salesCount" to newSalesCount
                     )
-                } else {
-                    Log.w("OrderRemoteDataSource", "Product document does not exist in confirmDeliveryWithPin for productId: $productId")
-                }
+                )
+            } else if (productDocRef != null) {
+                Log.w("OrderRemoteDataSource", "Product document does not exist in confirmDeliveryWithPin for productId: $productId")
             }
             null
         }.await()

@@ -282,6 +282,7 @@ fun OrderChatScreen(
         if (showMapPicker) {
             CampusMeetingPointPickerDialog(
                 initialMeetingPoint = state.order.meetingPoint,
+                locatedFaculties = state.locatedFaculties,
                 isSaving = state.isUpdatingMeetingPoint,
                 onDismiss = { showMapPicker = false },
                 onConfirm = { newPoint ->

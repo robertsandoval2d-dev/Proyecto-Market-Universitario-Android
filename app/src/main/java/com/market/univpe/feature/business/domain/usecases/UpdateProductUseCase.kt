@@ -1,6 +1,5 @@
 package com.market.univpe.feature.business.domain.usecases
 
-import com.market.univpe.feature.business.domain.models.ItemType
 import com.market.univpe.feature.business.domain.models.Product
 import com.market.univpe.feature.business.domain.repositories.ProductRepository
 import javax.inject.Inject
@@ -29,18 +28,17 @@ class UpdateProductUseCase @Inject constructor(
             return Result.failure(Exception("No tienes permisos para modificar este producto"))
         }
 
-        // Aseguramos que el businessId y businessName sean correctos, conservamos métricas y metadatos intactos y calculamos isAvailable
-        val isAvailable = if (product.type == ItemType.PRODUCT.name) ((product.stock ?: 0) > 0) else true
+        // Aseguramos que el businessId y businessName sean correctos, y conservamos la disponibilidad de moderación (isAvailable), métricas y metadatos intactos
         val reservedStockToKeep = product.reservedStock ?: existingProduct.reservedStock ?: 0
 
         val productToUpdate = product.copy(
             businessId = business.id,
             businessName = business.name,
+            isAvailable = existingProduct.isAvailable,
             reservedStock = reservedStockToKeep,
             salesCount = existingProduct.salesCount,
             views = existingProduct.views,
-            createdAt = existingProduct.createdAt,
-            isAvailable = isAvailable
+            createdAt = existingProduct.createdAt
         )
 
         return productRepository.updateProduct(productToUpdate)

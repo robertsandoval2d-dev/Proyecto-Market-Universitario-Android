@@ -70,9 +70,14 @@ class SyncProductWorker @AssistedInject constructor(
 
                 val productToUpload = product.copy(images = images)
 
-                // Subir a Firestore
-                Log.d(TAG, "Saving product to Firestore: ${productToUpload.id}")
-                remoteDataSource.updateProduct(productToUpload.toEntity())
+                // Subir a Firestore (creación nueva vs. actualización existente)
+                if (entity.isNew) {
+                    Log.d(TAG, "Creating new product in Firestore: ${productToUpload.id}")
+                    remoteDataSource.createProduct(productToUpload.toEntity())
+                } else {
+                    Log.d(TAG, "Updating existing product in Firestore: ${productToUpload.id}")
+                    remoteDataSource.updateProduct(productToUpload.toEntity())
+                }
 
                 // Marcar como sincronizado y ya no nuevo en local (isSynced = 1, isNew = 0)
                 localDataSource.markAsSynced(product.id)

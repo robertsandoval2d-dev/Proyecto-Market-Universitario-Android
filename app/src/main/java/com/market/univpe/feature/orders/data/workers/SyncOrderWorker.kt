@@ -38,34 +38,26 @@ class SyncOrderWorker @AssistedInject constructor(
             for (roomEntity in unsyncedOrders) {
                 val order = roomEntity.toDomain()
 
-                when {
+                if (order.status == OrderStatus.COMPLETED && order.isPinVerified) {
                     // 1. Vendedor completó la entrega verificando el PIN de 4 dígitos
-                    order.status == OrderStatus.COMPLETED && order.isPinVerified -> {
-                        Log.d(TAG, "Syncing PIN-verified completion: ${order.id}")
-                        remoteDataSource.confirmDeliveryWithPin(
-                            orderId = order.id,
-                            pinVerifiedAt = order.pinVerifiedAt ?: order.updatedAt
-                        )
-                    }
+                    Log.d(TAG, "Syncing PIN-verified completion: ${order.id}")
+                    remoteDataSource.confirmDeliveryWithPin(
+                        orderId = order.id,
+                        pinVerifiedAt = order.pinVerifiedAt ?: order.updatedAt
+                    )
+                } else {
+                    // 2. Sincronizar el cambio de estado de la orden (PREPARING, REJECTED, etc.)
+                    Log.d(TAG, "Syncing order status update: ${order.id} -> ${order.status.name}")
+                    remoteDataSource.updateOrderStatus(order.id, order.status.name)
 
-                    // 2. Comprador o vendedor actualizó el punto de encuentro mientras el pedido sigue activo
-                    order.meetingPoint != null &&
-                            order.status in listOf(
-                        OrderStatus.PENDING,
-                        OrderStatus.PREPARING
-                    ) -> {
+                    // 3. Sincronizar el punto de encuentro si fue asignado o modificado
+                    if (order.meetingPoint != null) {
                         Log.d(TAG, "Syncing meeting point update: ${order.id}")
                         remoteDataSource.updateMeetingPoint(
                             orderId = order.id,
                             meetingPoint = order.meetingPoint.toEntity(),
                             updatedAt = order.updatedAt
                         )
-                    }
-
-                    // 3. Actualización estándar de estado (PREPARING, REJECTED o legado)
-                    else -> {
-                        Log.d(TAG, "Syncing order status update: ${order.id} -> ${order.status}")
-                        remoteDataSource.updateOrderStatus(order.id, order.status.name)
                     }
                 }
 

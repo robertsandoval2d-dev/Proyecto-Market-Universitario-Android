@@ -77,6 +77,17 @@ class ProductRemoteDataSource @Inject constructor(
         awaitClose { listener.remove() }
     }
 
+    suspend fun createProduct(productEntity: ProductEntity): String {
+        val docRef = if (productEntity.id.isNotBlank()) {
+            firestore.collection("products").document(productEntity.id)
+        } else {
+            firestore.collection("products").document()
+        }
+        val entityToSave = productEntity.copy(id = docRef.id)
+        docRef.set(entityToSave).await()
+        return docRef.id
+    }
+
     suspend fun updateProduct(productEntity: ProductEntity) {
         val updates = mapOf(
             "businessId" to productEntity.businessId,
@@ -88,7 +99,6 @@ class ProductRemoteDataSource @Inject constructor(
             "category" to productEntity.category,
             "images" to productEntity.images,
             "stock" to productEntity.stock,
-            "isAvailable" to productEntity.isAvailable,
             "tags" to productEntity.tags
         )
         firestore.collection("products")
