@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.market.univpe.feature.business.data.datasources.BusinessDao
 import com.market.univpe.feature.business.data.datasources.ProductDao
+import com.market.univpe.feature.catalog.data.datasources.FacultyDao
 import com.market.univpe.feature.orders.data.datasources.MessageDao
 import com.market.univpe.feature.orders.data.datasources.OrderDao
 import com.market.univpe.feature.reports.data.datasources.ReportDao
@@ -28,7 +29,10 @@ object DatabaseModule {
             AppDatabase::class.java,
             "market_universitario.db"
         )
-            .addMigrations(AppDatabase.MIGRATION_13_14)
+            .addMigrations(
+                AppDatabase.MIGRATION_13_14,
+                AppDatabase.MIGRATION_14_15
+            )
             .fallbackToDestructiveMigration()
             .build()
     }
@@ -73,5 +77,11 @@ object DatabaseModule {
     @Singleton
     fun provideMessageDao(appDatabase: AppDatabase): MessageDao {
         return appDatabase.messageDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideFacultyDao(appDatabase: AppDatabase): FacultyDao {
+        return appDatabase.facultyDao()
     }
 }

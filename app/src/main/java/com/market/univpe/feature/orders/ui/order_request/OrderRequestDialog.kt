@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
+import com.market.univpe.feature.catalog.domain.models.Faculty
 import com.market.univpe.feature.orders.domain.models.MeetingPoint
 import com.market.univpe.feature.orders.domain.models.ProductRequest
 import com.market.univpe.feature.orders.ui.components.CampusMeetingPointPickerDialog
@@ -125,6 +126,7 @@ fun OrderRequestDialog(
                     product = product,
                     quantity = state.quantity,
                     note = state.note,
+                    locatedFaculties = state.locatedFaculties,
                     onDismiss = {
                         onEvent(OrderRequestEvent.Dismiss)
                         onDismiss()
@@ -154,6 +156,7 @@ fun OrderRequestAlertDialog(
     product: ProductRequest,
     quantity: Int,
     note: String,
+    locatedFaculties: List<Faculty> = emptyList(),
     onDismiss: () -> Unit,
     onQuantityChanged: (Int) -> Unit,
     onNoteChanged: (String) -> Unit,
@@ -335,6 +338,7 @@ fun OrderRequestAlertDialog(
     if (showMapPicker) {
         CampusMeetingPointPickerDialog(
             initialMeetingPoint = selectedMeetingPoint,
+            locatedFaculties = locatedFaculties,
             onDismiss = { showMapPicker = false },
             onConfirm = { pickedPoint ->
                 selectedMeetingPoint = pickedPoint

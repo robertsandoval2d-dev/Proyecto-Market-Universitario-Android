@@ -50,7 +50,9 @@ class FacultiesViewModel @Inject constructor(
                         id = event.faculty.id,
                         name = event.faculty.name,
                         shortName = event.faculty.shortName,
-                        isActive = event.faculty.isActive
+                        isActive = event.faculty.isActive,
+                        latitude = event.faculty.latitude,
+                        longitude = event.faculty.longitude
                     )
                 )
             }
@@ -60,6 +62,13 @@ class FacultiesViewModel @Inject constructor(
                 it.copy(shortName = event.shortName, shortNameError = null)
             }
             is FacultiesEvent.FormActiveChanged -> updateForm { it.copy(isActive = event.isActive) }
+            is FacultiesEvent.FormLocationChanged -> updateForm {
+                it.copy(
+                    latitude = event.latitude,
+                    longitude = event.longitude,
+                    locationError = null
+                )
+            }
             is FacultiesEvent.SaveForm -> saveForm()
             is FacultiesEvent.DismissForm -> _state.update {
                 if (it.form?.isSaving == true) it else it.copy(form = null)
@@ -115,7 +124,9 @@ class FacultiesViewModel @Inject constructor(
                 id = form.id,
                 name = form.name,
                 shortName = form.shortName,
-                isActive = form.isActive
+                isActive = form.isActive,
+                latitude = form.latitude,
+                longitude = form.longitude
             )
             saveFacultyUseCase(faculty, _state.value.allFaculties)
                 .onSuccess {
@@ -134,6 +145,8 @@ class FacultiesViewModel @Inject constructor(
                                     it.copy(isSaving = false, nameError = error.message)
                                 FacultyValidationException.Field.SHORT_NAME ->
                                     it.copy(isSaving = false, shortNameError = error.message)
+                                FacultyValidationException.Field.LOCATION ->
+                                    it.copy(isSaving = false, locationError = error.message)
                             }
                         }
                         else -> _state.update {

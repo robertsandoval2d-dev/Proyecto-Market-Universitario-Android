@@ -8,11 +8,15 @@ data class FacultyForm(
     val name: String = "",
     val shortName: String = "",
     val isActive: Boolean = true,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     val nameError: String? = null,
     val shortNameError: String? = null,
+    val locationError: String? = null,
     val isSaving: Boolean = false
 ) {
     val isEditing: Boolean get() = id.isNotBlank()
+    val hasLocation: Boolean get() = latitude != null && longitude != null
 }
 
 data class FacultiesState(
@@ -40,6 +44,7 @@ sealed interface FacultiesEvent {
     data class FormNameChanged(val name: String) : FacultiesEvent
     data class FormShortNameChanged(val shortName: String) : FacultiesEvent
     data class FormActiveChanged(val isActive: Boolean) : FacultiesEvent
+    data class FormLocationChanged(val latitude: Double?, val longitude: Double?) : FacultiesEvent
     data object SaveForm : FacultiesEvent
     data object DismissForm : FacultiesEvent
 

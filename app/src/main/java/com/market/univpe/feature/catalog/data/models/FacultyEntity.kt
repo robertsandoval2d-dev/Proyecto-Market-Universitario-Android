@@ -11,7 +11,9 @@ data class FacultyEntity(
     @get:PropertyName("isActive") @set:PropertyName("isActive")
     var isActive: Boolean = true,
     val createdAt: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 fun Faculty.toEntity() = FacultyEntity(
@@ -20,7 +22,9 @@ fun Faculty.toEntity() = FacultyEntity(
     shortName = shortName,
     isActive = isActive,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    latitude = latitude,
+    longitude = longitude
 )
 
 fun FacultyEntity.toDomain() = Faculty(
@@ -29,5 +33,7 @@ fun FacultyEntity.toDomain() = Faculty(
     shortName = shortName,
     isActive = isActive,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    latitude = latitude,
+    longitude = longitude
 )

@@ -7,19 +7,28 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class FacultyRemoteDataSource @Inject constructor(
     private val firestore: FirebaseFirestore
 ) {
     private val facultiesCollection = firestore.collection(COLLECTION)
 
     fun observeFaculties(): Flow<List<FacultyEntity>> =
-        facultiesCollection.snapshots().map { it.toObjects(FacultyEntity::class.java) }
+        facultiesCollection.snapshots().map { snapshot ->
+            snapshot.toObjects(FacultyEntity::class.java)
+        }
 
-    suspend fun createFaculty(facultyEntity: FacultyEntity) {
-        facultiesCollection.document()
-            .set(facultyEntity.copy(id = ""))
-            .await()
+    suspend fun createFaculty(facultyEntity: FacultyEntity): String {
+        val docRef = if (facultyEntity.id.isBlank()) {
+            facultiesCollection.document()
+        } else {
+            facultiesCollection.document(facultyEntity.id)
+        }
+        val entityToSave = facultyEntity.copy(id = docRef.id)
+        docRef.set(entityToSave).await()
+        return docRef.id
     }
 
     suspend fun updateFaculty(facultyEntity: FacultyEntity) {
@@ -29,6 +38,8 @@ class FacultyRemoteDataSource @Inject constructor(
                     "name" to facultyEntity.name,
                     "shortName" to facultyEntity.shortName,
                     "isActive" to facultyEntity.isActive,
+                    "latitude" to facultyEntity.latitude,
+                    "longitude" to facultyEntity.longitude,
                     "updatedAt" to facultyEntity.updatedAt
                 )
             )

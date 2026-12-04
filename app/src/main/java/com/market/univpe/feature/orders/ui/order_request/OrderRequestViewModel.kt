@@ -4,12 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.market.univpe.feature.business.domain.usecases.GetPublicProductUseCase
+import com.market.univpe.feature.catalog.domain.usecases.ObserveFacultiesUseCase
 import com.market.univpe.feature.orders.domain.models.ProductRequest
 import com.market.univpe.feature.orders.domain.usecases.CreateOrderRequestUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -19,6 +21,7 @@ import kotlin.text.isNullOrBlank
 class OrderRequestViewModel @Inject constructor(
     private val createOrderRequestUseCase: CreateOrderRequestUseCase,
     private val getPublicProductUseCase: GetPublicProductUseCase,
+    private val observeFacultiesUseCase: ObserveFacultiesUseCase,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -26,11 +29,23 @@ class OrderRequestViewModel @Inject constructor(
     val state: StateFlow<OrderRequestState> = _state.asStateFlow()
 
     init {
+        observeLocatedFaculties()
         val productId = savedStateHandle.get<String>("productId")
         if (productId.isNullOrBlank()) {
             _state.update { it.copy(status = OrderRequestStatus.Error("Producto no válido")) }
         } else {
             loadOrderRequest(productId)
+        }
+    }
+
+    private fun observeLocatedFaculties() {
+        viewModelScope.launch {
+            observeFacultiesUseCase(onlyActive = true)
+                .catch { /* ignorar errores silenciosos */ }
+                .collect { faculties ->
+                    val located = faculties.filter { it.isActive && it.latitude != null && it.longitude != null }
+                    _state.update { it.copy(locatedFaculties = located) }
+                }
         }
     }
 

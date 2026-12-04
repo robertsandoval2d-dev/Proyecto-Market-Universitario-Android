@@ -59,7 +59,7 @@ object UnmsmCampusPoints {
         LatLngPoint(-12.05480, -77.08805)
     )
 
-    // Puntos verificados dentro de Ciudad Universitaria
+    // Puntos fijos verificados dentro de Ciudad Universitaria (no facultades)
     val RECOMMENDED_POINTS: List<CampusPoint> = listOf(
         // --- Zonas Comunes ---
         CampusPoint(
@@ -112,48 +112,6 @@ object UnmsmCampusPoints {
             shortName = "Puerta 8",
             category = CampusPointCategory.GATE,
             location = LatLngPoint(-12.05208, -77.08762)
-        ),
-
-        // --- Facultades ---
-        CampusPoint(
-            id = "fac_fisi",
-            name = "Facultad de Ingeniería de Sistemas e Informática (FISI)",
-            shortName = "FISI",
-            category = CampusPointCategory.FACULTY,
-            location = LatLngPoint(-12.05366, -77.08572),
-            facultyKeywords = listOf("sistemas", "software", "fisi", "informática")
-        ),
-        CampusPoint(
-            id = "fac_fiee",
-            name = "Facultad de Ingeniería Eléctrica y Electrónica (FIEE)",
-            shortName = "Eléctrica y Electrónica (FIEE)",
-            category = CampusPointCategory.FACULTY,
-            location = LatLngPoint(-12.05635, -77.08119),
-            facultyKeywords = listOf("eléctrica", "electrónica", "telecomunicaciones", "biomédica", "fiee")
-        ),
-        CampusPoint(
-            id = "fac_figmmg",
-            name = "Facultad de Ingeniería Geológica (FIGMMG)",
-            shortName = "Geológica (FIGMMG)",
-            category = CampusPointCategory.FACULTY,
-            location = LatLngPoint(-12.06088, -77.08473),
-            facultyKeywords = listOf("geológica", "geología", "minera", "minas", "metalúrgica", "geográfica", "figmmg")
-        ),
-        CampusPoint(
-            id = "fac_fo",
-            name = "Facultad de Odontología (FO)",
-            shortName = "Odontología",
-            category = CampusPointCategory.FACULTY,
-            location = LatLngPoint(-12.05407, -77.08604),
-            facultyKeywords = listOf("odontología")
-        ),
-        CampusPoint(
-            id = "fac_fpsi",
-            name = "Facultad de Psicología (FPSI)",
-            shortName = "Psicología",
-            category = CampusPointCategory.FACULTY,
-            location = LatLngPoint(-12.05378, -77.08722),
-            facultyKeywords = listOf("psicología")
         )
     )
 }

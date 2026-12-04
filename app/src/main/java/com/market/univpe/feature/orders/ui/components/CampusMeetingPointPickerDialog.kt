@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +74,7 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.Polygon
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.market.univpe.feature.catalog.domain.models.Faculty
 import com.market.univpe.feature.orders.domain.meetup.UnmsmCampusPoints
 import com.market.univpe.feature.orders.domain.models.MeetingPoint
 import com.market.univpe.feature.orders.domain.utils.CampusGeofence
@@ -81,6 +83,7 @@ import com.market.univpe.feature.orders.domain.utils.CampusGeofence
 @Composable
 fun CampusMeetingPointPickerDialog(
     initialMeetingPoint: MeetingPoint? = null,
+    locatedFaculties: List<Faculty> = emptyList(),
     isSaving: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (MeetingPoint) -> Unit
@@ -157,14 +160,15 @@ fun CampusMeetingPointPickerDialog(
                     .consumeWindowInsets(innerPadding)
                     .imePadding()
             ) {
-                // 1. Sugerencias rápidas del campus (estáticas)
+                // 1. Sugerencias rápidas del campus (puntos base + facultades dinámicas de Firestore)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Puntos fijos del campus (Biblioteca, Comedor, Puertas)
                     items(
                         items = recommendedPoints,
-                        key = { it.id }
+                        key = { "base_${it.id}" }
                     ) { point ->
                         val isSelected = referenceName.equals(point.shortName, ignoreCase = true) ||
                                 referenceName.equals(point.name, ignoreCase = true)
@@ -183,6 +187,34 @@ fun CampusMeetingPointPickerDialog(
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                    }
+
+                    // Facultades dinámicas activas registradas con ubicación
+                    items(
+                        items = locatedFaculties,
+                        key = { "fac_${it.id}" }
+                    ) { faculty ->
+                        val isSelected = referenceName.equals(faculty.shortName, ignoreCase = true) ||
+                                referenceName.equals(faculty.name, ignoreCase = true)
+
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                if (faculty.latitude != null && faculty.longitude != null) {
+                                    selectedLatLng = LatLng(faculty.latitude, faculty.longitude)
+                                    referenceName = faculty.shortName
+                                    addressDetail = ""
+                                }
+                            },
+                            label = { Text(faculty.shortName) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.School,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )

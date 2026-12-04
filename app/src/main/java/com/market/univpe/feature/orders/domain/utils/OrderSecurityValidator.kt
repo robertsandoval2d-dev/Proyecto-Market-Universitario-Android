@@ -9,14 +9,6 @@ object OrderSecurityValidator {
     private val secureRandom = SecureRandom()
     private val PIN_REGEX = Regex("^[0-9]{4}$")
 
-    // Vértices aproximados del perímetro de Ciudad Universitaria - UNMSM
-    private val UNMSM_CAMPUS_POLYGON = listOf(
-        -12.0508 to -77.0885, // Noroeste (Av. Venezuela / Av. Universitaria)
-        -12.0512 to -77.0792, // Noreste (Puerta 1 / Av. Venezuela)
-        -12.0618 to -77.0788, // Sureste (Puerta 3 / Av. Universitaria)
-        -12.0622 to -77.0878  // Suroeste (Av. Óscar R. Benavides / Calle Germán Amézaga)
-    )
-
     /**
      * Genera un PIN aleatorio de 4 dígitos (ej. "0482", "7391").
      */
@@ -40,20 +32,10 @@ object OrderSecurityValidator {
 
     /**
      * Algoritmo Ray-Casting para verificar si las coordenadas están dentro del campus UNMSM.
+     * Delega en CampusGeofence para mantener un único perímetro unificado.
      */
     fun isWithinUnmsmCampus(latitude: Double, longitude: Double): Boolean {
-        var inside = false
-        var j = UNMSM_CAMPUS_POLYGON.lastIndex
-        for (i in UNMSM_CAMPUS_POLYGON.indices) {
-            val (latI, lonI) = UNMSM_CAMPUS_POLYGON[i]
-            val (latJ, lonJ) = UNMSM_CAMPUS_POLYGON[j]
-
-            val intersect = ((lonI > longitude) != (lonJ > longitude)) &&
-                    (latitude < (latJ - latI) * (longitude - lonI) / (lonJ - lonI + 1e-12) + latI)
-            if (intersect) inside = !inside
-            j = i
-        }
-        return inside
+        return CampusGeofence.isInsideUnmsmCampus(latitude, longitude)
     }
 
     fun validateMeetingPoint(meetingPoint: MeetingPoint): Result<MeetingPoint> {
