@@ -22,6 +22,11 @@ data class EditItemState(
     val category: String = "",
     val tags: List<String> = emptyList(),
     val photoUrl: String? = null,
+    val salesCount: Int = 0,
+    val views: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val businessId: String = "",
+    val businessName: String = "",
     
     val isEditMode: Boolean = false,
     val status: EditItemStatus = EditItemStatus.Idle

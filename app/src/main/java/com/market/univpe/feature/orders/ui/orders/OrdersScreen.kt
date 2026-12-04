@@ -26,6 +26,8 @@ import com.market.univpe.core.theme.MarketUniversitarioTheme
 import com.market.univpe.feature.orders.domain.models.Order
 import com.market.univpe.feature.orders.domain.models.OrderStatus
 import com.market.univpe.feature.orders.ui.components.VerifyDeliveryPinDialog
+import com.market.univpe.feature.reports.ui.report.ReportBottomSheetRoute
+import com.market.univpe.feature.reviews.ui.rating.RatingBottomSheetRoute
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -121,7 +123,7 @@ fun OrdersScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(state.currentOrders) { order ->
+                items(state.currentOrders, key = { it.id }) { order ->
                     OrderCard(
                         order = order,
                         state = state,
@@ -136,7 +138,7 @@ fun OrdersScreen(
     }
 
     selectedOrderForRating?.let { order ->
-        com.market.univpe.feature.reviews.ui.rating.RatingBottomSheetRoute(
+        RatingBottomSheetRoute(
             productId = order.productId,
             studentId = state.currentUserId,
             studentName = state.currentUserName,
@@ -148,7 +150,7 @@ fun OrdersScreen(
     }
 
     selectedOrderForReport?.let { order ->
-        com.market.univpe.feature.reports.ui.report.ReportBottomSheetRoute(
+        ReportBottomSheetRoute(
             orderId = order.id,
             businessId = order.businessId,
             studentId = state.currentUserId,
@@ -259,11 +261,12 @@ fun OrderCard(
         )
     }
 
+    val isSeller = state.selectedTab == OrderTab.SALES
+
     // Determinar colores del "Chip" de estado
     val (statusBgColor, statusTextColor) = when (order.status) {
         OrderStatus.PENDING -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         OrderStatus.PREPARING -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        OrderStatus.READY_FOR_PICKUP -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         OrderStatus.COMPLETED -> Color(0xFFE8F5E9) to Color(0xFF2E7D32) // Verde genérico para éxito
         OrderStatus.REJECTED -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     }
@@ -345,7 +348,7 @@ fun OrderCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     
-                    if (order.isSale) {
+                    if (isSeller) {
                         val buyerDisplay = order.buyerName.takeIf { it.isNotBlank() }
                             ?: "ID-${order.buyerId.take(6)}"
                         Text(
@@ -372,7 +375,7 @@ fun OrderCard(
             // --- ACCIONES DEPENDIENDO DEL ROL Y ESTADO ---
             
             // Acciones para Vendedor
-            if (order.isSale) {
+            if (isSeller) {
                 if (order.status == OrderStatus.PENDING) {
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -402,7 +405,7 @@ fun OrderCard(
                             Text("Aceptar Pedido")
                         }
                     }
-                } else if (order.status == OrderStatus.PREPARING || order.status == OrderStatus.READY_FOR_PICKUP) {
+                } else if (order.status == OrderStatus.PREPARING) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = { onNavigateToChat(order.id) },
@@ -421,10 +424,14 @@ fun OrderCard(
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
-                            modifier = Modifier.weight(1f).height(36.dp),
+                            modifier = Modifier.weight(1f).height(40.dp),
                             contentPadding = PaddingValues(0.dp)
                         ) {
-                            Text("Rechazar")
+                            Text(
+                                text = "Rechazar",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                         Button(
                             onClick = {
@@ -438,30 +445,44 @@ fun OrderCard(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.secondary
                             ),
-                            modifier = Modifier.weight(1f).height(36.dp),
+                            modifier = Modifier.weight(1f).height(40.dp),
                             contentPadding = PaddingValues(0.dp)
                         ) {
-                            Text("Completar Venta")
+                            Text(
+                                text = "Completar Venta",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
             } else {
                 // Acciones para Comprador (Cliente)
-                if (order.status != OrderStatus.PENDING) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (order.status == OrderStatus.PREPARING || order.status == OrderStatus.READY_FOR_PICKUP) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when (order.status) {
+                        OrderStatus.PENDING, OrderStatus.PREPARING -> {
                             Button(
                                 onClick = { onNavigateToChat(order.id) },
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 modifier = Modifier.fillMaxWidth().height(40.dp)
                             ) {
-                                Text("Chat con el Vendedor")
+                                Text("Chat y punto de entrega")
                             }
-                        } else if (order.status == OrderStatus.COMPLETED) {
+                            OutlinedButton(
+                                onClick = { onReportClick(order) },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier.fillMaxWidth().height(40.dp)
+                            ) {
+                                Text("Reportar Incidencia")
+                            }
+                        }
+                        OrderStatus.COMPLETED -> {
                             Button(
                                 onClick = { onRateClick(order) },
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -469,16 +490,26 @@ fun OrderCard(
                             ) {
                                 Text("Calificación de Producto")
                             }
+                            OutlinedButton(
+                                onClick = { onReportClick(order) },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier.fillMaxWidth().height(40.dp)
+                            ) {
+                                Text("Reportar Incidencia")
+                            }
                         }
-
-                        OutlinedButton(
-                            onClick = { onReportClick(order) },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            modifier = Modifier.fillMaxWidth().height(40.dp)
-                        ) {
-                            Text("Reportar Incidencia")
+                        OrderStatus.REJECTED -> {
+                            OutlinedButton(
+                                onClick = { onReportClick(order) },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier.fillMaxWidth().height(40.dp)
+                            ) {
+                                Text("Reportar Incidencia")
+                            }
                         }
                     }
                 }

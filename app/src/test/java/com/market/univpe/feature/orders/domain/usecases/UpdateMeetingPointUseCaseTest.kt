@@ -49,9 +49,24 @@ class UpdateMeetingPointUseCaseTest {
     }
 
     @Test
-    fun `falla si el usuario actual no es el comprador`() = runTest {
-        val order = Order(id = "ord_1", buyerId = "buyer_1", sellerId = "seller_1", status = OrderStatus.PENDING)
+    fun `vendedor actualiza punto valido dentro del campus en pedido activo`() = runTest {
+        val order = Order(id = "ord_1", buyerId = "buyer_1", sellerId = "seller_1", status = OrderStatus.PREPARING)
         coEvery { authRepository.getCurrentUserId() } returns "seller_1"
+        coEvery { orderRepository.getOrderById("ord_1") } returns order
+        coEvery { orderRepository.updateMeetingPoint("ord_1", any()) } returns Result.success(Unit)
+
+        val result = useCase("ord_1", validCampusPoint)
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) {
+            orderRepository.updateMeetingPoint("ord_1", validCampusPoint.copy(isWithinCampus = true))
+        }
+    }
+
+    @Test
+    fun `falla si el usuario actual no es comprador ni vendedor`() = runTest {
+        val order = Order(id = "ord_1", buyerId = "buyer_1", sellerId = "seller_1", status = OrderStatus.PENDING)
+        coEvery { authRepository.getCurrentUserId() } returns "other_user"
         coEvery { orderRepository.getOrderById("ord_1") } returns order
 
         val result = useCase("ord_1", validCampusPoint)

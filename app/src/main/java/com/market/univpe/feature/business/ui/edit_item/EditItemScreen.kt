@@ -237,8 +237,13 @@ fun EditItemContent(
                 )
                 if (state.isEditMode) {
                     Spacer(modifier = Modifier.height(4.dp))
+                    val reservedText = if (state.reservedStock > 0) {
+                        "Tienes ${state.reservedStock} unidades reservadas en pedidos activos (adicionales al stock disponible)"
+                    } else {
+                        "Unidades reservadas en pedidos activos: ${state.reservedStock}"
+                    }
                     Text(
-                        text = "Unidades reservadas en pedidos activos: ${state.reservedStock}",
+                        text = reservedText,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (state.reservedStock > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (state.reservedStock > 0) FontWeight.SemiBold else FontWeight.Normal,

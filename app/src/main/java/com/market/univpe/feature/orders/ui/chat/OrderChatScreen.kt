@@ -74,7 +74,7 @@ fun OrderChatScreen(
     onBackClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isBuyer = state.order.buyerId == state.currentUserId
+    val isBuyer = state.order.buyerId.isBlank() || state.order.buyerId == state.currentUserId
     var isSafePanelExpanded by remember { mutableStateOf(true) }
     var showMapPicker by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
@@ -170,77 +170,85 @@ fun OrderChatScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { isSafePanelExpanded = !isSafePanelExpanded }
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.isLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isSafePanelExpanded = !isSafePanelExpanded }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Entrega segura UNMSM",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Entrega segura UNMSM",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
+                                    imageVector = if (isSafePanelExpanded) {
+                                        Icons.Default.ExpandLess
+                                    } else {
+                                        Icons.Default.ExpandMore
+                                    },
+                                    contentDescription = if (isSafePanelExpanded) "Ocultar" else "Mostrar"
                                 )
                             }
-                            Icon(
-                                imageVector = if (isSafePanelExpanded) {
-                                    Icons.Default.ExpandLess
-                                } else {
-                                    Icons.Default.ExpandMore
-                                },
-                                contentDescription = if (isSafePanelExpanded) "Ocultar" else "Mostrar"
-                            )
-                        }
 
-                        AnimatedVisibility(visible = isSafePanelExpanded) {
-                            Column(
-                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                SafeMeetingPointCard(
-                                    order = state.order,
-                                    isBuyer = isBuyer,
-                                    onEditMeetingPointClick = { showMapPicker = true }
-                                )
-
-                                if (isBuyer) {
-                                    BuyerDeliveryPinCard(
-                                        deliveryPin = state.order.deliveryPin,
-                                        isPinVerified = state.order.isPinVerified
-                                    )
-                                } else if (
-                                    state.order.status in setOf(
-                                        OrderStatus.PREPARING,
-                                        OrderStatus.READY_FOR_PICKUP
-                                    ) && !state.order.isPinVerified
+                            AnimatedVisibility(visible = isSafePanelExpanded) {
+                                Column(
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            if (state.order.deliveryPin.isBlank()) {
-                                                onEvent(OrderChatEvent.CompleteLegacyOrder)
-                                            } else {
-                                                showPinDialog = true
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                    SafeMeetingPointCard(
+                                        order = state.order,
+                                        isBuyer = isBuyer,
+                                        onEditMeetingPointClick = { showMapPicker = true }
+                                    )
+
+                                    if (isBuyer) {
+                                        BuyerDeliveryPinCard(
+                                            deliveryPin = state.order.deliveryPin,
+                                            isPinVerified = state.order.isPinVerified
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Completar entrega con PIN")
+                                    } else if (
+                                        state.order.status == OrderStatus.PREPARING && !state.order.isPinVerified
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                if (state.order.deliveryPin.isBlank()) {
+                                                    onEvent(OrderChatEvent.CompleteLegacyOrder)
+                                                } else {
+                                                    showPinDialog = true
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Completar entrega con PIN")
+                                        }
                                     }
                                 }
                             }

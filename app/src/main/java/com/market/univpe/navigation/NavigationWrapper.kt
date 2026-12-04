@@ -16,7 +16,6 @@ import com.market.univpe.feature.main.navigation.mainGraph
 import com.market.univpe.feature.orders.ui.chat.OrderChatRoute
 import com.market.univpe.feature.orders.ui.order_request.OrderRequestDialogRoute
 import com.market.univpe.feature.splash.navigation.splashGraph
-import com.market.univpe.feature.orders.navigation.ordersGraph
 
 @Composable
 fun NavigationWrapper(
@@ -30,7 +29,6 @@ fun NavigationWrapper(
         authGraph(navHostController)
         mainGraph(navHostController)
         adminGraph(navHostController)
-        ordersGraph(navHostController)
 
         composable(
             route = "edit_item/{itemType}?productId={productId}",

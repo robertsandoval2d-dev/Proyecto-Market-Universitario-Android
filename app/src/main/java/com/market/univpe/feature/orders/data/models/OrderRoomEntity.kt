@@ -104,7 +104,10 @@ fun OrderRoomEntity.toDomain() = Order(
     deliveryPin = this.deliveryPin,
     isPinVerified = this.isPinVerified,
     pinVerifiedAt = this.pinVerifiedAt,
-    status = try { OrderStatus.valueOf(this.status) } catch (_: Exception) { OrderStatus.PENDING },
+    status = when (this.status) {
+        "READY_FOR_PICKUP" -> OrderStatus.PREPARING
+        else -> try { OrderStatus.valueOf(this.status) } catch (_: Exception) { OrderStatus.PENDING }
+    },
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
     isSale = this.isSale

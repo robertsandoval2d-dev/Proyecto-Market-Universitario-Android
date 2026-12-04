@@ -508,7 +508,7 @@ fun AdminReportsScreenPreview() {
                         reasonCategory = "Vendedor no contesta / No se presentó",
                         description = "Esperé 30 minutos en el pabellón A y nunca llegó.",
                         status = ReportStatus.PENDING,
-                        orderStatusAtReport = "READY_FOR_PICKUP",
+                        orderStatusAtReport = "PREPARING",
                         createdAt = System.currentTimeMillis() - 7200000
                     )
                 ),

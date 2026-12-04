@@ -52,8 +52,7 @@ class SyncOrderWorker @AssistedInject constructor(
                     order.meetingPoint != null &&
                             order.status in listOf(
                         OrderStatus.PENDING,
-                        OrderStatus.PREPARING,
-                        OrderStatus.READY_FOR_PICKUP
+                        OrderStatus.PREPARING
                     ) -> {
                         Log.d(TAG, "Syncing meeting point update: ${order.id}")
                         remoteDataSource.updateMeetingPoint(
@@ -63,7 +62,7 @@ class SyncOrderWorker @AssistedInject constructor(
                         )
                     }
 
-                    // 3. Actualización estándar de estado (PREPARING, READY_FOR_PICKUP, REJECTED o legado)
+                    // 3. Actualización estándar de estado (PREPARING, REJECTED o legado)
                     else -> {
                         Log.d(TAG, "Syncing order status update: ${order.id} -> ${order.status}")
                         remoteDataSource.updateOrderStatus(order.id, order.status.name)

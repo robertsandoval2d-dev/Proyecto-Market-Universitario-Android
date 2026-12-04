@@ -4,6 +4,7 @@ import com.market.univpe.feature.business.data.models.ProductEntity
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -77,9 +78,22 @@ class ProductRemoteDataSource @Inject constructor(
     }
 
     suspend fun updateProduct(productEntity: ProductEntity) {
+        val updates = mapOf(
+            "businessId" to productEntity.businessId,
+            "businessName" to productEntity.businessName,
+            "name" to productEntity.name,
+            "description" to productEntity.description,
+            "price" to productEntity.price,
+            "type" to productEntity.type,
+            "category" to productEntity.category,
+            "images" to productEntity.images,
+            "stock" to productEntity.stock,
+            "isAvailable" to productEntity.isAvailable,
+            "tags" to productEntity.tags
+        )
         firestore.collection("products")
             .document(productEntity.id)
-            .set(productEntity)
+            .set(updates, SetOptions.merge())
             .await()
     }
 

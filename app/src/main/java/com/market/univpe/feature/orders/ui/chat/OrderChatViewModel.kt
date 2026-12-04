@@ -116,10 +116,13 @@ class OrderChatViewModel @Inject constructor(
                             val updated = orderRepository.getOrderById(state.value.order.id) ?: state.value.order
                             _state.update { it.copy(order = updated, isUpdatingMeetingPoint = false) }
 
+                            val detailText = if (event.meetingPoint.addressDetail.isNotBlank()) {
+                                " (${event.meetingPoint.addressDetail})"
+                            } else ""
                             sendTextMessageUseCase(
                                 orderId = updated.id,
                                 senderId = state.value.currentUserId,
-                                text = "📍 Propongo este punto de encuentro en UNMSM: ${event.meetingPoint.referenceName}"
+                                text = "📍 Punto de encuentro propuesto: ${event.meetingPoint.referenceName}$detailText"
                             )
                         }
                         .onFailure { error ->

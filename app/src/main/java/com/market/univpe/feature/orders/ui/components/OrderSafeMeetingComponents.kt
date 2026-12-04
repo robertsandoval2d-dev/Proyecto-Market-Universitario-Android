@@ -1,5 +1,6 @@
 package com.market.univpe.feature.orders.ui.components
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -62,18 +63,10 @@ fun SafeMeetingPointCard(
 ) {
     val context = LocalContext.current
     val meetingPoint = order.meetingPoint
-    val canEdit = if (isBuyer) {
-        order.status in setOf(
-            OrderStatus.PENDING,
-            OrderStatus.PREPARING,
-            OrderStatus.READY_FOR_PICKUP
-        )
-    } else {
-        order.status in setOf(
-            OrderStatus.PREPARING,
-            OrderStatus.READY_FOR_PICKUP
-        )
-    }
+    val canEdit = order.status in setOf(
+        OrderStatus.PENDING,
+        OrderStatus.PREPARING
+    )
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -150,7 +143,7 @@ fun SafeMeetingPointCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isBuyer) "Cambiar" else "Proponer otro")
+                            Text(if (isBuyer) "Cambiar" else "Sugerir otro")
                         }
                     }
                 }
@@ -159,7 +152,7 @@ fun SafeMeetingPointCard(
                     text = if (isBuyer) {
                         "Aún no has definido un punto de entrega dentro de Ciudad Universitaria."
                     } else {
-                        "El comprador aún no ha fijado un punto de encuentro en el campus."
+                        "Aún no se ha definido un punto de entrega."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -176,7 +169,7 @@ fun SafeMeetingPointCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isBuyer) "Seleccionar punto en mapa" else "Proponer punto de encuentro")
+                        Text(if (isBuyer) "Elegir punto en UNMSM" else "Proponer punto")
                     }
                 }
             }
@@ -404,7 +397,7 @@ fun VerifyDeliveryPinDialog(
     )
 }
 
-private fun openCampusDirections(context: android.content.Context, meetingPoint: MeetingPoint) {
+private fun openCampusDirections(context: Context, meetingPoint: MeetingPoint) {
     val label = Uri.encode(meetingPoint.referenceName)
     val gmmUri = Uri.parse(
         "google.navigation:q=${meetingPoint.latitude},${meetingPoint.longitude}&mode=w"

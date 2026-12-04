@@ -29,7 +29,7 @@ class UpdateProductUseCase @Inject constructor(
             return Result.failure(Exception("No tienes permisos para modificar este producto"))
         }
 
-        // Aseguramos que el businessId y businessName sean correctos, conservamos el reservedStock intacto y calculamos isAvailable
+        // Aseguramos que el businessId y businessName sean correctos, conservamos métricas y metadatos intactos y calculamos isAvailable
         val isAvailable = if (product.type == ItemType.PRODUCT.name) ((product.stock ?: 0) > 0) else true
         val reservedStockToKeep = product.reservedStock ?: existingProduct.reservedStock ?: 0
 
@@ -37,6 +37,9 @@ class UpdateProductUseCase @Inject constructor(
             businessId = business.id,
             businessName = business.name,
             reservedStock = reservedStockToKeep,
+            salesCount = existingProduct.salesCount,
+            views = existingProduct.views,
+            createdAt = existingProduct.createdAt,
             isAvailable = isAvailable
         )
 

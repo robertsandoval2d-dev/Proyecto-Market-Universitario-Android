@@ -101,6 +101,11 @@ class EditItemViewModel @Inject constructor(
                                 tags = product.tags,
                                 photoUrl = product.images.firstOrNull(),
                                 itemType = try { ItemType.valueOf(product.type) } catch (e: Exception) { ItemType.PRODUCT },
+                                salesCount = product.salesCount,
+                                views = product.views,
+                                createdAt = product.createdAt,
+                                businessId = product.businessId,
+                                businessName = product.businessName,
                                 status = EditItemStatus.Idle
                             )
                         }
@@ -140,8 +145,8 @@ class EditItemViewModel @Inject constructor(
             val isAvailable = if (currentState.itemType == ItemType.PRODUCT) (parsedStock ?: 0) > 0 else true
             val product = Product(
                 id = currentState.productId ?: "", 
-                businessId = "", 
-                businessName = "", 
+                businessId = currentState.businessId, 
+                businessName = currentState.businessName, 
                 name = currentState.name.trim(),
                 description = currentState.description.trim(),
                 price = parsedPrice,
@@ -151,7 +156,10 @@ class EditItemViewModel @Inject constructor(
                 images = currentState.photoUrl?.let { listOf(it) } ?: emptyList(),
                 stock = if (currentState.itemType == ItemType.PRODUCT) parsedStock else null,
                 reservedStock = currentState.reservedStock,
-                isAvailable = isAvailable
+                isAvailable = isAvailable,
+                salesCount = currentState.salesCount,
+                views = currentState.views,
+                createdAt = currentState.createdAt
             )
 
             val result = if (currentState.isEditMode) {

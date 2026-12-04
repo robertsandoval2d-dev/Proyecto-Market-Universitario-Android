@@ -113,5 +113,5 @@ object UnmsmCampusPoints {
             category = CampusPointCategory.GATE,
             location = LatLngPoint(-12.05208, -77.08762)
         )
-    )
+)
 }

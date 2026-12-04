@@ -11,6 +11,7 @@ import com.market.univpe.feature.orders.domain.usecases.UpdateOrderStatusUseCase
 import com.market.univpe.feature.orders.domain.usecases.VerifyOrderPinUseCase
 import com.market.univpe.feature.user.domain.repositories.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -31,13 +32,17 @@ class OrdersViewModel @Inject constructor(
     private val _state = MutableStateFlow(OrdersState())
     val state = _state.asStateFlow()
 
+    private var loadOrdersJob: Job? = null
+
     init {
         loadUserAndOrders()
     }
+
     private fun loadUserAndOrders() {
         val uid = authRepository.getCurrentUserId() ?: return
 
-        viewModelScope.launch {
+        loadOrdersJob?.cancel()
+        loadOrdersJob = viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
 
             // 1. Verificamos si tiene negocio

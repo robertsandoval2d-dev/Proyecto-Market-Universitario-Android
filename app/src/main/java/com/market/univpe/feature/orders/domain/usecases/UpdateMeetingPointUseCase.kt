@@ -25,12 +25,7 @@ class UpdateMeetingPointUseCase @Inject constructor(
             return Result.failure(Exception("Solo el comprador o el vendedor pueden modificar el punto de encuentro"))
         }
 
-        val allowedStatuses = if (isBuyer) {
-            setOf(OrderStatus.PENDING, OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP)
-        } else {
-            setOf(OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP)
-        }
-
+        val allowedStatuses = setOf(OrderStatus.PENDING, OrderStatus.PREPARING)
         if (order.status !in allowedStatuses) {
             return Result.failure(Exception("No se puede cambiar el punto de encuentro en el estado actual del pedido"))
         }

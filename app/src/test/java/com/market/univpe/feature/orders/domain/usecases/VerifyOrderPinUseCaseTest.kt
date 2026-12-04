@@ -32,7 +32,7 @@ class VerifyOrderPinUseCaseTest {
             buyerId = "buyer_1",
             sellerId = "seller_1",
             deliveryPin = "0482",
-            status = OrderStatus.READY_FOR_PICKUP
+            status = OrderStatus.PREPARING
         )
         coEvery { authRepository.getCurrentUserId() } returns "seller_1"
         coEvery { orderRepository.getOrderById("ord_1") } returns order
@@ -51,7 +51,7 @@ class VerifyOrderPinUseCaseTest {
             buyerId = "buyer_1",
             sellerId = "seller_1",
             deliveryPin = "0482",
-            status = OrderStatus.READY_FOR_PICKUP
+            status = OrderStatus.PREPARING
         )
         coEvery { authRepository.getCurrentUserId() } returns "seller_1"
         coEvery { orderRepository.getOrderById("ord_1") } returns order
@@ -69,7 +69,7 @@ class VerifyOrderPinUseCaseTest {
             buyerId = "buyer_1",
             sellerId = "seller_1",
             deliveryPin = "0482",
-            status = OrderStatus.READY_FOR_PICKUP
+            status = OrderStatus.PREPARING
         )
         coEvery { authRepository.getCurrentUserId() } returns "buyer_1"
         coEvery { orderRepository.getOrderById("ord_1") } returns order
