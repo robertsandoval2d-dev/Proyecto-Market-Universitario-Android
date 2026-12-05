@@ -1,5 +1,12 @@
 package com.market.univpe.feature.orders.ui.components
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -10,7 +17,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,16 +42,20 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -61,14 +71,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
@@ -79,7 +95,7 @@ import com.market.univpe.feature.orders.domain.meetup.UnmsmCampusPoints
 import com.market.univpe.feature.orders.domain.models.MeetingPoint
 import com.market.univpe.feature.orders.domain.utils.CampusGeofence
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CampusMeetingPointPickerDialog(
     initialMeetingPoint: MeetingPoint? = null,
@@ -88,6 +104,8 @@ fun CampusMeetingPointPickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (MeetingPoint) -> Unit
 ) {
+    val context = LocalContext.current
+
     val campusPolygonPoints = remember {
         CampusGeofence.UNMSM_CAMPUS_VERTICES.map { (lat, lon) -> LatLng(lat, lon) }
     }
@@ -113,6 +131,67 @@ fun CampusMeetingPointPickerDialog(
 
     var isFormExpanded by remember { mutableStateOf(true) }
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
+
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var isLoadingLocation by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val isGranted = permissions.values.any { it }
+        hasLocationPermission = isGranted
+        if (isGranted) {
+            obtainCurrentGpsLocation(
+                context = context,
+                onLocationFetched = { userLatLng ->
+                    selectedLatLng = userLatLng
+                    if (referenceName.isBlank() || referenceName == defaultPoint.shortName) {
+                        referenceName = "Mi ubicación GPS"
+                    }
+                },
+                onLoadingStateChange = { isLoadingLocation = it }
+            )
+        } else {
+            Toast.makeText(
+                context,
+                "Se requieren permisos de ubicación para obtener tu posición GPS.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val onObtainLocationClick: () -> Unit = {
+        if (hasLocationPermission) {
+            obtainCurrentGpsLocation(
+                context = context,
+                onLocationFetched = { userLatLng ->
+                    selectedLatLng = userLatLng
+                    if (referenceName.isBlank() || referenceName == defaultPoint.shortName) {
+                        referenceName = "Mi ubicación GPS"
+                    }
+                },
+                onLoadingStateChange = { isLoadingLocation = it }
+            )
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
 
     val isInsideCampus = remember(selectedLatLng) {
         CampusGeofence.isInsideUnmsmCampus(selectedLatLng.latitude, selectedLatLng.longitude)
@@ -160,11 +239,39 @@ fun CampusMeetingPointPickerDialog(
                     .consumeWindowInsets(innerPadding)
                     .imePadding()
             ) {
-                // 1. Sugerencias rápidas del campus (puntos base + facultades dinámicas de Firestore)
+                // 1. Sugerencias rápidas del campus (GPS actual + puntos base + facultades dinámicas)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Opción rápida para obtener la ubicación GPS del teléfono
+                    item(key = "gps_current_location") {
+                        FilterChip(
+                            selected = referenceName == "Mi ubicación GPS",
+                            onClick = onObtainLocationClick,
+                            label = {
+                                Text(
+                                    text = if (isLoadingLocation) "Obteniendo GPS..." else "Mi ubicación GPS"
+                                )
+                            },
+                            leadingIcon = {
+                                if (isLoadingLocation) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.MyLocation,
+                                        contentDescription = "Mi ubicación GPS",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        )
+                    }
+
                     // Puntos fijos del campus (Biblioteca, Comedor, Puertas)
                     items(
                         items = recommendedPoints,
@@ -235,9 +342,15 @@ fun CampusMeetingPointPickerDialog(
                             .fillMaxSize()
                             .clip(RoundedCornerShape(18.dp)),
                         cameraPositionState = cameraPositionState,
+                        properties = remember(hasLocationPermission) {
+                            MapProperties(
+                                isMyLocationEnabled = hasLocationPermission
+                            )
+                        },
                         uiSettings = MapUiSettings(
                             zoomControlsEnabled = true,
-                            compassEnabled = true
+                            compassEnabled = true,
+                            myLocationButtonEnabled = false
                         ),
                         onMapClick = { tappedLatLng ->
                             selectedLatLng = tappedLatLng
@@ -308,6 +421,30 @@ fun CampusMeetingPointPickerDialog(
                                 } else {
                                     MaterialTheme.colorScheme.onErrorContainer
                                 }
+                            )
+                        }
+                    }
+
+                    // Botón flotante para ubicar la posición GPS actual del celular
+                    SmallFloatingActionButton(
+                        onClick = onObtainLocationClick,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(16.dp),
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                    ) {
+                        if (isLoadingLocation) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.5.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.MyLocation,
+                                contentDescription = "Mi ubicación GPS"
                             )
                         }
                     }
@@ -464,5 +601,53 @@ fun CampusMeetingPointPickerDialog(
                 }
             }
         }
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun obtainCurrentGpsLocation(
+    context: Context,
+    onLocationFetched: (LatLng) -> Unit,
+    onLoadingStateChange: (Boolean) -> Unit
+) {
+    onLoadingStateChange(true)
+    val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+    val cancellationTokenSource = CancellationTokenSource()
+
+    fusedLocationClient.getCurrentLocation(
+        Priority.PRIORITY_HIGH_ACCURACY,
+        cancellationTokenSource.token
+    ).addOnSuccessListener { location ->
+        if (location != null) {
+            onLocationFetched(LatLng(location.latitude, location.longitude))
+            onLoadingStateChange(false)
+        } else {
+            fusedLocationClient.lastLocation.addOnSuccessListener { lastLoc ->
+                if (lastLoc != null) {
+                    onLocationFetched(LatLng(lastLoc.latitude, lastLoc.longitude))
+                } else {
+                    Toast.makeText(
+                        context,
+                        "No se pudo obtener la señal GPS. Asegúrate de activar la ubicación en tu dispositivo.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                onLoadingStateChange(false)
+            }.addOnFailureListener {
+                Toast.makeText(
+                    context,
+                    "Error al acceder a la ubicación GPS.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                onLoadingStateChange(false)
+            }
+        }
+    }.addOnFailureListener {
+        Toast.makeText(
+            context,
+            "Error al obtener la ubicación GPS.",
+            Toast.LENGTH_SHORT
+        ).show()
+        onLoadingStateChange(false)
     }
 }
