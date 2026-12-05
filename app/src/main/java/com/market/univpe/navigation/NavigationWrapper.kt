@@ -31,14 +31,20 @@ fun NavigationWrapper(
         adminGraph(navHostController)
 
         composable(
-            route = "edit_item/{itemType}?productId={productId}",
+            route = "edit_item/{itemType}?productId={productId}&draftId={draftId}",
             arguments = listOf(
-                navArgument("itemType"){
+                navArgument("itemType") {
                     type = NavType.StringType
                 },
-                navArgument("productId"){
+                navArgument("productId") {
                     type = NavType.StringType
                     nullable = true
+                    defaultValue = null
+                },
+                navArgument("draftId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 }
             )
         ) {

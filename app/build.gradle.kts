@@ -19,6 +19,20 @@ private val mapsApiKey: String = localProps.getProperty("MAPS_API_KEY")
     ?: project.findProperty("MAPS_API_KEY")?.toString()
     ?: ""
 
+private val groqApiKey: String = (
+    localProps.getProperty("GROQ_API_KEY")
+        ?: project.findProperty("GROQ_API_KEY")?.toString()
+        ?: System.getenv("GROQ_API_KEY")
+        ?: ""
+).trim().replace("\"", "\\\"")
+
+private val groqBaseUrl: String = (
+    localProps.getProperty("GROQ_BASE_URL")
+        ?: project.findProperty("GROQ_BASE_URL")?.toString()
+        ?: System.getenv("GROQ_BASE_URL")
+        ?: "https://api.groq.com/openai/v1/"
+).trim().let { if (it.endsWith("/")) it else "$it/" }.replace("\"", "\\\"")
+
 android {
     namespace = "com.market.univpe"
     compileSdk {
@@ -34,6 +48,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+        buildConfigField("String", "GROQ_API_KEY", "\"$groqApiKey\"")
+        buildConfigField("String", "GROQ_BASE_URL", "\"$groqBaseUrl\"")
     }
 
     buildTypes {

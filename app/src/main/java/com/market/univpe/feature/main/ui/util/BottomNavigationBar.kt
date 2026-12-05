@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.market.univpe.feature.chatbot.navigation.ChatbotRoutes
 import com.market.univpe.feature.main.navigation.BottomNavItem
 
 @Composable
@@ -35,6 +36,11 @@ fun BottomNavigationBar(navController: NavController) {
                 selected = isSelected,
                 onClick = {
                     if (!isSelected) {
+                        navController.popBackStack(
+                            route = ChatbotRoutes.CHATBOT,
+                            inclusive = true,
+                            saveState = false
+                        )
                         navController.navigate(item.route) {
                             popUpTo(navController.graph.startDestinationId) {
                                 saveState = true

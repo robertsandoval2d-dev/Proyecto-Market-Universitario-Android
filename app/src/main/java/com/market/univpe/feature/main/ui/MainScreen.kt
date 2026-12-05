@@ -1,8 +1,12 @@
 package com.market.univpe.feature.main.ui
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -11,13 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.navigation.NavHostController
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.market.univpe.feature.business.navigation.businessGraph
+import com.market.univpe.feature.chatbot.navigation.ChatbotRoutes
+import com.market.univpe.feature.chatbot.navigation.chatbotGraph
 import com.market.univpe.feature.home.ui.home.HomeRoute
 import com.market.univpe.feature.main.navigation.BottomNavItem
 import com.market.univpe.feature.main.ui.util.BottomNavigationBar
@@ -38,10 +44,14 @@ fun MainScreen(
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val isHome = BottomNavItem.Home.matchesRoute(currentRoute)
+    val isChatbot = currentRoute == ChatbotRoutes.CHATBOT
+    val showChatbotFab = currentRoute == BottomNavItem.Home.route ||
+        currentRoute == BottomNavItem.Orders.route ||
+        currentRoute == BottomNavItem.Business.route
 
     Scaffold(
         topBar = {
-            if (!isHome) {
+            if (!isHome && !isChatbot) {
                 val title = when {
                     BottomNavItem.Business.matchesRoute(currentRoute) -> "Mi Negocio"
                     BottomNavItem.Orders.matchesRoute(currentRoute) -> "Mis Pedidos"
@@ -64,15 +74,33 @@ fun MainScreen(
             }
         },
         bottomBar = {
-            BottomNavigationBar(navController = bottomNavController)
+            if (!isChatbot) {
+                BottomNavigationBar(navController = bottomNavController)
+            }
+        },
+        floatingActionButton = {
+            if (showChatbotFab) {
+                FloatingActionButton(
+                    onClick = {
+                        bottomNavController.navigate(ChatbotRoutes.CHATBOT) {
+                            launchSingleTop = true
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Asistente"
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         NavHost(
             navController = bottomNavController,
             startDestination = BottomNavItem.Home.route,
             modifier = Modifier.padding(
-                top = if (isHome) 0.dp else innerPadding.calculateTopPadding(),
-                bottom = innerPadding.calculateBottomPadding()
+                top = if (isHome || isChatbot) 0.dp else innerPadding.calculateTopPadding(),
+                bottom = if (isChatbot) 0.dp else innerPadding.calculateBottomPadding()
             )
         ) {
             composable(BottomNavItem.Home.route) {
@@ -105,7 +133,10 @@ fun MainScreen(
                 onNavigateToAdminManagement = { rootNavController.navigate("admin_management") },
                 onLogoutSuccess = { rootNavController.navigate("welcome") { popUpTo(0) } }
             )
-
+            chatbotGraph(
+                bottomNavController = bottomNavController,
+                rootNavController = rootNavController
+            )
         }
     }
 }

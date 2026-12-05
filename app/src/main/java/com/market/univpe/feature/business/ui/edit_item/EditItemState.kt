@@ -29,6 +29,7 @@ data class EditItemState(
     val businessName: String = "",
     
     val isEditMode: Boolean = false,
+    val isPrefilledByAssistant: Boolean = false,
     val status: EditItemStatus = EditItemStatus.Idle
 ) {
     val selectedCategoryDisplayName: String

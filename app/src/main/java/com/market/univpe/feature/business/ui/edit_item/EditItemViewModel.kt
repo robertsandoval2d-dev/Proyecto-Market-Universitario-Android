@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.market.univpe.feature.business.domain.models.ItemType
 import com.market.univpe.feature.business.domain.models.Product
+import com.market.univpe.feature.business.domain.models.ProductCategory
+import com.market.univpe.feature.business.domain.repositories.ProductDraftStore
 import com.market.univpe.feature.business.domain.usecases.CreateProductUseCase
 import com.market.univpe.feature.business.domain.usecases.GetProductUseCase
 import com.market.univpe.feature.business.domain.usecases.UpdateProductUseCase
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -20,11 +23,13 @@ class EditItemViewModel @Inject constructor(
     private val getProductUseCase: GetProductUseCase,
     private val createProductUseCase: CreateProductUseCase,
     private val updateProductUseCase: UpdateProductUseCase,
+    private val productDraftStore: ProductDraftStore,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val itemTypeArg: String = savedStateHandle.get<String>("itemType") ?: ItemType.PRODUCT.name
     private val productIdArg: String? = savedStateHandle.get<String>("productId")
+    private val draftIdArg: String? = savedStateHandle.get<String>("draftId")
 
     private val initialItemType = try {
         ItemType.valueOf(itemTypeArg)
@@ -44,6 +49,49 @@ class EditItemViewModel @Inject constructor(
     init {
         if (!productIdArg.isNullOrBlank()) {
             loadProduct(productIdArg)
+        } else if (!draftIdArg.isNullOrBlank()) {
+            val draft = productDraftStore.consume(draftIdArg)
+            if (draft != null) {
+                val resolvedCategory = draft.categoryId?.let {
+                    try {
+                        ProductCategory.fromId(it)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                val validCategoryId = if (!draft.categoryId.isNullOrBlank() && resolvedCategory != null) {
+                    resolvedCategory.id
+                } else {
+                    _state.value.category
+                }
+                val validTags = if (resolvedCategory != null) {
+                    val allowed = resolvedCategory.tags.toSet()
+                    draft.tags.filter { it in allowed }
+                } else {
+                    emptyList()
+                }
+                val formattedPrice = draft.price?.let {
+                    String.format(Locale.US, "%.2f", it)
+                }.orEmpty()
+                val formattedStock = if (draft.type == ItemType.PRODUCT && draft.stock != null) {
+                    draft.stock.toString()
+                } else {
+                    ""
+                }
+
+                _state.update { current ->
+                    current.copy(
+                        name = draft.name?.trim().orEmpty(),
+                        description = draft.description.orEmpty(),
+                        price = formattedPrice,
+                        category = validCategoryId,
+                        tags = validTags,
+                        stock = formattedStock,
+                        itemType = draft.type ?: current.itemType,
+                        isPrefilledByAssistant = true
+                    )
+                }
+            }
         }
     }
 

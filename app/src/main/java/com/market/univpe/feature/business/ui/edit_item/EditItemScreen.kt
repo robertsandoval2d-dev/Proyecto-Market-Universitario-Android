@@ -144,6 +144,17 @@ fun EditItemContent(
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
+            if (state.isPrefilledByAssistant && state.photoUrl.isNullOrBlank()) {
+                Text(
+                    text = "Datos sugeridos por el asistente. Revísalos y, si deseas, agrega una foto.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                )
+            }
+
             // Box para añadir foto
             Box(
                 modifier = Modifier
