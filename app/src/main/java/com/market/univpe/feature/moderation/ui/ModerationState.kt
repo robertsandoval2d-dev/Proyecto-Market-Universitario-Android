@@ -16,6 +16,7 @@ data class ModerationState(
     val users: List<User> = emptyList(),
     val filteredUsers: List<User> = emptyList(),
     val selectedUserForSanction: User? = null,
+    val selectedUserForRestore: User? = null,
     val sanctionStatusToApply: AccountStatus = AccountStatus.SUSPENDED,
     val suspensionDurationDays: Int = 7, // 1, 3, 7, 30 días
     val sanctionReason: String = "",
@@ -34,6 +35,8 @@ sealed interface ModerationEvent {
     data class SuspensionDurationChanged(val days: Int) : ModerationEvent
     data class SanctionReasonChanged(val reason: String) : ModerationEvent
     object ApplySanction : ModerationEvent
-    data class RestoreAccount(val userId: String) : ModerationEvent
+    data class OpenRestoreDialog(val user: User) : ModerationEvent
+    object CloseRestoreDialog : ModerationEvent
+    object ConfirmRestoreAccount : ModerationEvent
     object ClearMessages : ModerationEvent
 }

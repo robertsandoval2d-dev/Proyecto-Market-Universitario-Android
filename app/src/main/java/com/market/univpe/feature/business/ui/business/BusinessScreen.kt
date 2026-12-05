@@ -353,7 +353,7 @@ private fun ManageBusinessContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(70.dp))
 
 
         // --- DIÁLOGO DE OPCIONES AL PRESIONAR EL LAPICITO DE UNA CATEGORÍA ---

@@ -68,8 +68,17 @@ class ModerationViewModel @Inject constructor(
             is ModerationEvent.ApplySanction -> {
                 applySanction()
             }
-            is ModerationEvent.RestoreAccount -> {
-                restoreAccount(event.userId)
+            is ModerationEvent.OpenRestoreDialog -> {
+                _state.update { it.copy(selectedUserForRestore = event.user) }
+            }
+            is ModerationEvent.CloseRestoreDialog -> {
+                _state.update { it.copy(selectedUserForRestore = null) }
+            }
+            is ModerationEvent.ConfirmRestoreAccount -> {
+                val user = _state.value.selectedUserForRestore
+                if (user != null) {
+                    restoreAccount(user)
+                }
             }
             is ModerationEvent.ClearMessages -> {
                 _state.update { it.copy(errorMessage = null, successMessage = null) }
@@ -165,16 +174,17 @@ class ModerationViewModel @Inject constructor(
         }
     }
 
-    private fun restoreAccount(userId: String) {
+    private fun restoreAccount(user: User) {
         viewModelScope.launch {
             _state.update { it.copy(isExecutingAction = true, errorMessage = null) }
 
-            restoreUserAccountUseCase(userId)
+            restoreUserAccountUseCase(user.id)
                 .onSuccess {
                     _state.update {
                         it.copy(
                             isExecutingAction = false,
-                            successMessage = "Cuenta de usuario restaurada a estado activo."
+                            selectedUserForRestore = null,
+                            successMessage = "Cuenta de ${user.name.ifBlank { "usuario" }} restaurada a estado activo."
                         )
                     }
                 }
@@ -182,6 +192,7 @@ class ModerationViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isExecutingAction = false,
+                            selectedUserForRestore = null,
                             errorMessage = error.message ?: "Error al restaurar cuenta"
                         )
                     }

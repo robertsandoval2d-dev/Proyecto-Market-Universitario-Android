@@ -1,6 +1,17 @@
 package com.market.univpe.feature.moderation.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,9 +20,31 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.runtime.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -122,90 +155,100 @@ fun ModerationScreen(
             }
         }
 
-            // Buscador de Usuarios
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = { onEvent(ModerationEvent.SearchQueryChanged(it)) },
-                placeholder = { Text("Buscar por nombre o correo") },
-                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = "Buscar") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true
-            )
+        // Buscador de Usuarios
+        OutlinedTextField(
+            value = state.searchQuery,
+            onValueChange = { onEvent(ModerationEvent.SearchQueryChanged(it)) },
+            placeholder = { Text("Buscar por nombre o correo") },
+            leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = "Buscar") },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true
+        )
 
-            Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-            // Pestañas Desplazables (ScrollableTabRow para evitar saltos de línea)
-            ScrollableTabRow(
-                selectedTabIndex = state.selectedFilter.ordinal,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary,
-                edgePadding = 0.dp,
-                indicator = { tabPositions ->
-                    if (state.selectedFilter.ordinal < tabPositions.size) {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[state.selectedFilter.ordinal]),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            ) {
-                ModerationFilterTab.entries.forEach { filter ->
-                    Tab(
-                        selected = state.selectedFilter == filter,
-                        onClick = { onEvent(ModerationEvent.FilterTabChanged(filter)) },
-                        text = {
-                            Text(
-                                text = filter.displayName,
-                                fontWeight = if (state.selectedFilter == filter) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1
-                            )
-                        }
+        // Pestañas Desplazables (ScrollableTabRow para evitar saltos de línea)
+        ScrollableTabRow(
+            selectedTabIndex = state.selectedFilter.ordinal,
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.primary,
+            edgePadding = 0.dp,
+            indicator = { tabPositions ->
+                if (state.selectedFilter.ordinal < tabPositions.size) {
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(tabPositions[state.selectedFilter.ordinal]),
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Contenido
-            if (state.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else if (state.filteredUsers.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "No se encontraron usuarios en este filtro.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    items(state.filteredUsers) { user ->
-                        UserModerationCard(
-                            user = user,
-                            onSanctionClick = { onEvent(ModerationEvent.OpenSanctionDialog(user)) },
-                            onRestoreClick = { onEvent(ModerationEvent.RestoreAccount(user.id)) }
+        ) {
+            ModerationFilterTab.entries.forEach { filter ->
+                Tab(
+                    selected = state.selectedFilter == filter,
+                    onClick = { onEvent(ModerationEvent.FilterTabChanged(filter)) },
+                    text = {
+                        Text(
+                            text = filter.displayName,
+                            fontWeight = if (state.selectedFilter == filter) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1
                         )
                     }
-                }
-            }
-
-            // Modal de Aplicación de Sanción
-            state.selectedUserForSanction?.let { user ->
-                SanctionDialog(
-                    user = user,
-                    state = state,
-                    onEvent = onEvent,
-                    onDismiss = { onEvent(ModerationEvent.CloseSanctionDialog) }
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Contenido
+        if (state.isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else if (state.filteredUsers.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "No se encontraron usuarios en este filtro.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                items(state.filteredUsers) { user ->
+                    UserModerationCard(
+                        user = user,
+                        onSanctionClick = { onEvent(ModerationEvent.OpenSanctionDialog(user)) },
+                        onRestoreClick = { onEvent(ModerationEvent.OpenRestoreDialog(user)) }
+                    )
+                }
+            }
+        }
+
+        // Modal de Aplicación de Sanción
+        state.selectedUserForSanction?.let { user ->
+            SanctionDialog(
+                user = user,
+                state = state,
+                onEvent = onEvent,
+                onDismiss = { onEvent(ModerationEvent.CloseSanctionDialog) }
+            )
+        }
+
+        // Modal de Confirmación para Restaurar Cuenta
+        state.selectedUserForRestore?.let { user ->
+            RestoreConfirmationDialog(
+                user = user,
+                isExecutingAction = state.isExecutingAction,
+                onConfirm = { onEvent(ModerationEvent.ConfirmRestoreAccount) },
+                onDismiss = { onEvent(ModerationEvent.CloseRestoreDialog) }
+            )
+        }
     }
+}
 
 @Composable
 fun UserModerationCard(
@@ -388,6 +431,75 @@ fun SanctionDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+@Composable
+fun RestoreConfirmationDialog(
+    user: User,
+    isExecutingAction: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!isExecutingAction) onDismiss() },
+        icon = {
+            Icon(
+                imageVector = Icons.Default.LockReset,
+                contentDescription = null,
+                tint = Color(0xFF2E7D32),
+                modifier = Modifier.size(28.dp)
+            )
+        },
+        title = {
+            Text(
+                text = "Restaurar Cuenta",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "¿Estás seguro de que deseas reactivar la cuenta de ${user.name.ifBlank { user.email }}?",
+                    fontSize = 14.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Al restaurar la cuenta, se levantarán todas las sanciones aplicadas y, si el usuario posee un negocio o productos vinculados, volverán a estar activos.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !isExecutingAction,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+            ) {
+                if (isExecutingAction) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Restaurar Cuenta",
+                        color = Color.White
+                        )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isExecutingAction
+            ) {
                 Text("Cancelar")
             }
         }
