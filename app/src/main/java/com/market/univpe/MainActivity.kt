@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         // Inyección de datos de prueba automáticos al iniciar la app (en modo DEBUG)
         if (BuildConfig.DEBUG) {
             lifecycleScope.launch(Dispatchers.IO) {
-                testDataSeeder.seedOnLogin()
+                testDataSeeder.seedOnLogin(force = false)
             }
         }
 

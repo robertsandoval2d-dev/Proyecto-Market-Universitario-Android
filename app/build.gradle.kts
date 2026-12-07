@@ -15,9 +15,12 @@ private val localProps = Properties().apply {
     }
 }
 
-private val mapsApiKey: String = localProps.getProperty("MAPS_API_KEY")
-    ?: project.findProperty("MAPS_API_KEY")?.toString()
-    ?: ""
+private val mapsApiKey: String = (
+    localProps.getProperty("MAPS_API_KEY")
+        ?: project.findProperty("MAPS_API_KEY")?.toString()
+        ?: System.getenv("MAPS_API_KEY")
+        ?: "AIzaSyCNCs-6EHFxX6IPC_DYbAblS5cG_LAF5ms"
+).trim()
 
 // URL base del proxy del chatbot en Cloud Run (no es un secreto: la autenticación va en cada
 // petición con Firebase Auth + App Check). Por defecto, el mismo servicio de Cloud Run que usa visión.
@@ -48,9 +51,13 @@ android {
 
     buildTypes {
         release {
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {
