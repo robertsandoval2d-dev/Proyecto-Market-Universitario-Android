@@ -27,6 +27,10 @@ import com.market.univpe.feature.chatbot.navigation.chatbotGraph
 import com.market.univpe.feature.home.ui.home.HomeRoute
 import com.market.univpe.feature.main.navigation.BottomNavItem
 import com.market.univpe.feature.main.ui.util.BottomNavigationBar
+import com.market.univpe.feature.notifications.ui.NotificationSetupEffect
+import com.market.univpe.feature.notifications.ui.PendingNotificationNavigation
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.market.univpe.feature.orders.ui.orders.OrdersRoute
 import com.market.univpe.feature.user.navigation.profileGraph
 
@@ -48,6 +52,21 @@ fun MainScreen(
     val showChatbotFab = currentRoute == BottomNavItem.Home.route ||
         currentRoute == BottomNavItem.Orders.route ||
         currentRoute == BottomNavItem.Business.route
+
+    // Registra el token FCM y pide el permiso de notificaciones (Android 13+)
+    NotificationSetupEffect()
+
+    // Deep link "Nuevo pedido" (nivel 2): cambia a la pestaña Pedidos igual que la barra inferior
+    val openOrdersTab by PendingNotificationNavigation.openOrdersTab.collectAsStateWithLifecycle()
+    LaunchedEffect(openOrdersTab) {
+        if (!openOrdersTab) return@LaunchedEffect
+        PendingNotificationNavigation.consumeOpenOrdersTab()
+        bottomNavController.navigate(BottomNavItem.Orders.route) {
+            popUpTo(bottomNavController.graph.startDestinationId) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     Scaffold(
         topBar = {

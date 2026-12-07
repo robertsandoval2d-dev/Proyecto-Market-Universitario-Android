@@ -1,10 +1,14 @@
 package com.market.univpe.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.dialog
 import androidx.navigation.navArgument
 import com.market.univpe.feature.admin.navigation.adminGraph
@@ -13,6 +17,8 @@ import com.market.univpe.feature.business.ui.edit_item.EditItemScreen
 import com.market.univpe.feature.business.ui.public_business.PublicBusinessRoute
 import com.market.univpe.feature.business.ui.product_detail.ProductDetailRoute
 import com.market.univpe.feature.main.navigation.mainGraph
+import com.market.univpe.feature.notifications.ui.NotificationTarget
+import com.market.univpe.feature.notifications.ui.PendingNotificationNavigation
 import com.market.univpe.feature.orders.ui.chat.OrderChatRoute
 import com.market.univpe.feature.orders.ui.order_request.OrderRequestDialogRoute
 import com.market.univpe.feature.splash.navigation.splashGraph
@@ -21,6 +27,8 @@ import com.market.univpe.feature.splash.navigation.splashGraph
 fun NavigationWrapper(
     navHostController: NavHostController
 ) {
+    NotificationDeepLinkEffect(navHostController)
+
     NavHost(
         navController = navHostController,
         startDestination = "splash"
@@ -143,3 +151,43 @@ fun NavigationWrapper(
 
     }
 }
+
+/** Ruta de la pantalla principal del usuario (mainGraph). */
+private const val USER_HOME_ROUTE = "inicio"
+
+/**
+ * Lleva al destino de una notificación tocada (nivel raíz del deep link).
+ *
+ * Espera a que el usuario esté dentro de la app (pantalla principal en la pila): así Splash,
+ * login, completar perfil o elegir modo admin terminan antes y no se navega sin sesión.
+ * Se reevalúa cada vez que cambia el destino pendiente o la pantalla actual.
+ */
+@Composable
+private fun NotificationDeepLinkEffect(navHostController: NavHostController) {
+    val target by PendingNotificationNavigation.target.collectAsStateWithLifecycle()
+    val currentEntry by navHostController.currentBackStackEntryAsState()
+
+    LaunchedEffect(target, currentEntry) {
+        val pending = target ?: return@LaunchedEffect
+        if (!navHostController.isUserHomeInBackStack()) return@LaunchedEffect
+
+        PendingNotificationNavigation.consumeTarget(pending)
+
+        when (pending) {
+            is NotificationTarget.Chat -> {
+                val alreadyInThatChat = currentEntry?.destination?.route == "chat/{orderId}" &&
+                    currentEntry?.arguments?.getString("orderId") == pending.orderId
+                if (!alreadyInThatChat) {
+                    // Sin launchSingleTop: reutilizaría el chat de OTRO pedido si ya hay uno abierto
+                    navHostController.navigate("chat/${pending.orderId}")
+                }
+            }
+            // Vuelve a MainScreen; ella abre Pedidos y OrdersScreen selecciona Ventas
+            NotificationTarget.Sales ->
+                navHostController.popBackStack(USER_HOME_ROUTE, inclusive = false)
+        }
+    }
+}
+
+private fun NavHostController.isUserHomeInBackStack(): Boolean =
+    runCatching { getBackStackEntry(USER_HOME_ROUTE) }.isSuccess

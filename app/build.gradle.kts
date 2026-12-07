@@ -121,6 +121,7 @@ dependencies {
     implementation("com.google.firebase:firebase-ai")
     implementation("com.google.firebase:firebase-appcheck")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.code.gson:gson:2.11.0")
 
     // Google Credential Manager

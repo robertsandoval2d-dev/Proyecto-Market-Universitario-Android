@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import com.google.firebase.Firebase
 import com.google.firebase.initialize
 import com.market.univpe.feature.chatbot.data.datasources.ChatbotAuthSessionCleaner
+import com.market.univpe.feature.notifications.ui.NotificationChannels
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -31,7 +32,7 @@ class MarketUniversitarioApp : Application(), Configuration.Provider {
         // implementación de AppCheckInstaller, así el código de release no referencia la librería de debug.
         AppCheckInstaller.install()
 
-        // Limpia la conversación del chatbot (mensajes, borrador, PIN en memoria) al cambiar o cerrar sesión.
         chatbotAuthSessionCleaner.start()
+        NotificationChannels.createAll(this)
     }
 }

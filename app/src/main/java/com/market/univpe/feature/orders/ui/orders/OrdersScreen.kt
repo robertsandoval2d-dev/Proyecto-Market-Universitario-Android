@@ -10,6 +10,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.market.univpe.feature.notifications.ui.PendingNotificationNavigation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +45,14 @@ fun OrdersRoute(
 
     LaunchedEffect(Unit) {
         viewModel.onEvent(OrdersEvent.Refresh)
+    }
+
+    // Deep link "Nuevo pedido" (nivel 3): mostrar Ventas, donde se acepta o rechaza
+    val selectSalesTab by PendingNotificationNavigation.selectSalesTab.collectAsStateWithLifecycle()
+    LaunchedEffect(selectSalesTab) {
+        if (!selectSalesTab) return@LaunchedEffect
+        PendingNotificationNavigation.consumeSelectSalesTab()
+        viewModel.onEvent(OrdersEvent.TabChanged(OrderTab.SALES))
     }
 
     OrdersScreen(

@@ -1,5 +1,6 @@
 package com.market.univpe
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.lifecycle.lifecycleScope
 import com.market.univpe.core.theme.MarketUniversitarioTheme
 import com.market.univpe.core.util.TestDataSeeder
+import com.market.univpe.feature.notifications.ui.PendingNotificationNavigation
 import com.market.univpe.navigation.NavigationWrapper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // App abierta desde una notificación (arranque en frío)
+        if (savedInstanceState == null) {
+            PendingNotificationNavigation.handleIntent(intent)
+        }
 
         // Inyección de datos de prueba automáticos al iniciar la app (en modo DEBUG)
         if (BuildConfig.DEBUG) {
@@ -63,7 +70,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+    /** Notificación tocada con la app ya abierta (gracias a FLAG_ACTIVITY_SINGLE_TOP). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        PendingNotificationNavigation.handleIntent(intent)
     }
+}
 
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {

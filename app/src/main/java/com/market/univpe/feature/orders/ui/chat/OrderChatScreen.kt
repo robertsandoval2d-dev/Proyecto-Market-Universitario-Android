@@ -49,6 +49,9 @@ import com.market.univpe.feature.orders.ui.components.BuyerDeliveryPinCard
 import com.market.univpe.feature.orders.ui.components.CampusMeetingPointPickerDialog
 import com.market.univpe.feature.orders.ui.components.SafeMeetingPointCard
 import com.market.univpe.feature.orders.ui.components.VerifyDeliveryPinDialog
+import com.market.univpe.feature.notifications.ui.ActiveChatTracker
+import com.market.univpe.feature.notifications.ui.NotificationPresenter
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,6 +62,16 @@ fun OrderChatRoute(
     onBackClick: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    val orderId = viewModel.orderId
+
+    // Mientras este chat esté visible (resumed) no se notifican sus mensajes;
+    // al minimizar la app o salir del chat, vuelven a notificarse.
+    LifecycleResumeEffect(orderId) {
+        ActiveChatTracker.onChatVisible(orderId)
+        NotificationPresenter.cancelChatNotification(context, orderId)
+        onPauseOrDispose { ActiveChatTracker.onChatHidden(orderId) }
+    }
 
     OrderChatScreen(
         state = state,

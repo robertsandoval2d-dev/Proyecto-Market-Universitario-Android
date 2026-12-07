@@ -45,7 +45,8 @@ class OrderChatViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val orderId: String = checkNotNull(savedStateHandle["orderId"])
+    /** Público (solo lectura) para que la pantalla registre qué chat está visible. */
+    val orderId: String = checkNotNull(savedStateHandle["orderId"])
     private var currentAudioFile: File? = null
     private var recordingJob: Job? = null
     private var recordingStartTime = 0L
