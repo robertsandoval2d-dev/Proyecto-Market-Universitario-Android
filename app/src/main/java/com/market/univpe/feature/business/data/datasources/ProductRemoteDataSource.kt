@@ -55,6 +55,15 @@ class ProductRemoteDataSource @Inject constructor(
         return snapshot.documents.mapNotNull { it.toObject(ProductEntity::class.java) }
     }
 
+    suspend fun getAvailableProducts(limit: Int): List<ProductEntity> {
+        val snapshot = firestore.collection("products")
+            .whereEqualTo("isAvailable", true)
+            .limit(limit.toLong())
+            .get()
+            .await()
+        return snapshot.documents.mapNotNull { it.toObject(ProductEntity::class.java) }
+    }
+
     suspend fun incrementField(productId: String, field: String) {
         firestore.collection("products")
             .document(productId)

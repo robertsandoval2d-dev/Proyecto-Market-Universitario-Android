@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pantalla -->
+    <string name="chatbot_title">Asistente Market</string>
+    <string name="chatbot_subtitle">Compras, ventas y pedidos en UNMSM</string>
+    <string name="chatbot_cd_back">Volver</string>
+    <string name="chatbot_cd_options">Más opciones</string>
+    <string name="chatbot_menu_clear">Limpiar conversación</string>
+    <string name="chatbot_cd_typing">El asistente está escribiendo</string>
+
+    <!-- Acciones rápidas -->
+    <string name="chatbot_action_search">🔍 Buscar producto</string>
+    <string name="chatbot_action_active_orders">📦 Mis pedidos activos</string>
+    <string name="chatbot_action_publish">➕ Publicar producto</string>
+    <string name="chatbot_action_how_to_order">❓ ¿Cómo hacer una orden?</string>
+
+    <!-- Barra de entrada -->
+    <string name="chatbot_input_placeholder">Escribe tu consulta...</string>
+    <string name="chatbot_input_placeholder_paused">Asistente en pausa: usa búsquedas y botones</string>
+    <string name="chatbot_cd_send">Enviar mensaje</string>
+    <string name="chatbot_input_counter">%1$d/%2$d</string>
+    <string name="chatbot_cd_input_counter">%1$d de %2$d caracteres</string>
+
+    <!-- Banners -->
+    <string name="chatbot_banner_rate_limit">Muchas consultas seguidas. Intenta en %1$d s.</string>
+    <string name="chatbot_banner_daily_quota">Llegaste al límite de consultas de hoy; los botones y búsquedas siguen funcionando.</string>
+    <string name="chatbot_banner_unavailable">El asistente no está disponible por ahora. Usa los botones.</string>
+    <string name="chatbot_banner_session_expired">Tu sesión expiró. Vuelve a iniciar sesión para usar el asistente.</string>
+    <string name="chatbot_banner_restricted">Tu cuenta no puede usar el asistente en este momento.</string>
+    <string name="chatbot_banner_offline">Sin conexión a internet.</string>
+    <string name="chatbot_banner_dismiss">Cerrar aviso</string>
+
+    <!-- Mensajes y tarjetas -->
+    <string name="chatbot_retry">Reintentar</string>
+    <string name="chatbot_open_empty_form">Abrir formulario vacío</string>
+    <string name="chatbot_view_all_feed">Ver todos en Inicio</string>
+    <string name="chatbot_view_all_feed_count">Ver todos en Inicio (%1$d)</string>
+    <string name="chatbot_view_all_orders">Ver todos mis pedidos</string>
+    <string name="chatbot_view_all_orders_extra">Ver todos mis pedidos (+%1$d)</string>
+    <string name="chatbot_open_product">Abrir producto %1$s</string>
+    <string name="chatbot_open_order">Abrir pedido de %1$s</string>
+    <string name="chatbot_order_title">%1$s ×%2$d</string>
+    <string name="chatbot_order_seller">Vendedor: %1$s · %2$s</string>
+    <string name="chatbot_order_buyer">Comprador: %1$s · %2$s</string>
+    <string name="chatbot_order_meeting_point">Punto: %1$s</string>
+    <string name="chatbot_order_pin_label">PIN de entrega:</string>
+    <string name="chatbot_order_pin_hidden">Por seguridad el PIN se ocultó. Pide «Mis pedidos activos» para verlo de nuevo.</string>
+    <string name="chatbot_order_seller_hint">Pide el PIN al comprador al entregar.</string>
+    <string name="chatbot_gate_no_business">Ir a Mi Negocio</string>
+    <string name="chatbot_gate_suspended">Revisar Mi Negocio</string>
+
+    <!-- Borrador -->
+    <string name="chatbot_draft_ready_title">Borrador listo para publicar</string>
+    <string name="chatbot_draft_name">Título: %1$s</string>
+    <string name="chatbot_draft_price">Precio: %1$s</string>
+    <string name="chatbot_draft_price_stock">Precio: %1$s · Stock: %2$d</string>
+    <string name="chatbot_draft_type_category">Tipo: %1$s · Categoría: %2$s</string>
+    <string name="chatbot_draft_type_product">Producto</string>
+    <string name="chatbot_draft_type_service">Servicio</string>
+    <string name="chatbot_draft_category_pending">Por elegir en el formulario</string>
+    <string name="chatbot_draft_open_form">Abrir formulario con estos datos</string>
+    <string name="chatbot_draft_form_opened">Formulario abierto</string>
+    <string name="chatbot_draft_photo_hint">Si deseas, agrega una foto ahí.</string>
+    <string name="chatbot_draft_opened_hint">Ya abriste este borrador. Pídeme uno nuevo si quieres publicar otro.</string>
+</resources>

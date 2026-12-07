@@ -3,8 +3,10 @@ package com.market.univpe.feature.chatbot.domain.policy
 import com.market.univpe.feature.business.domain.models.ItemType
 import com.market.univpe.feature.business.domain.models.ProductCategory
 import com.market.univpe.feature.business.domain.models.ProductDraft
+import com.market.univpe.feature.chatbot.domain.models.DraftField
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,15 +16,6 @@ data class DraftValidationResult(
     val missingFields: List<DraftField>,
     val isComplete: Boolean
 )
-
-enum class DraftField(val label: String) {
-    NAME("nombre"),
-    DESCRIPTION("descripción"),
-    PRICE("precio"),
-    CATEGORY("categoría"),
-    TYPE("tipo (producto o servicio)"),
-    STOCK("stock")
-}
 
 @Singleton
 class ProductDraftValidator @Inject constructor() {
@@ -58,7 +51,7 @@ class ProductDraftValidator @Inject constructor() {
                 candidate < ChatbotPolicy.PRICE_MIN || candidate > ChatbotPolicy.PRICE_MAX
             ) {
                 errors[DraftField.PRICE] =
-                    "El precio debe estar entre S/ 0.10 y S/ 5000.00."
+                    "El precio debe estar entre S/ ${money(ChatbotPolicy.PRICE_MIN)} y S/ ${money(ChatbotPolicy.PRICE_MAX)}."
                 null
             } else {
                 BigDecimal.valueOf(candidate)
@@ -67,13 +60,9 @@ class ProductDraftValidator @Inject constructor() {
             }
         }
 
-        val cleanCategoryId = draft.categoryId?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }?.let { candidate ->
-            if (candidate in allowedCategoryIds) {
-                candidate
-            } else {
-                null
-            }
-        }
+        // La categoría es opcional: un id desconocido se descarta sin error visible.
+        val cleanCategoryId = draft.categoryId?.trim()?.uppercase()
+            ?.takeIf { it in allowedCategoryIds }
 
         val cleanType = draft.type
 
@@ -124,4 +113,6 @@ class ProductDraftValidator @Inject constructor() {
             isComplete = missing.isEmpty() && errors.isEmpty()
         )
     }
+
+    private fun money(value: Double): String = String.format(Locale.US, "%.2f", value)
 }

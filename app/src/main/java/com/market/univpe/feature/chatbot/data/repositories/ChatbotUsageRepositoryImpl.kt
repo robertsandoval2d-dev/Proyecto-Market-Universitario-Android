@@ -15,4 +15,7 @@ class ChatbotUsageRepositoryImpl @Inject constructor(
 
     override fun increment(uid: String, dateKey: String): Int =
         store.increment(uid, dateKey)
+
+    override fun decrement(uid: String, dateKey: String): Int =
+        store.decrement(uid, dateKey)
 }

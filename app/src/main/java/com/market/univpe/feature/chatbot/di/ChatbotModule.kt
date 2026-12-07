@@ -1,5 +1,7 @@
 package com.market.univpe.feature.chatbot.di
 
+import com.market.univpe.feature.chatbot.data.remote.ChatbotTokenProvider
+import com.market.univpe.feature.chatbot.data.remote.FirebaseChatbotTokenProvider
 import com.market.univpe.feature.chatbot.data.repositories.ChatbotRepositoryImpl
 import com.market.univpe.feature.chatbot.data.repositories.ChatbotSessionRepositoryImpl
 import com.market.univpe.feature.chatbot.data.repositories.ChatbotUsageRepositoryImpl
@@ -33,4 +35,10 @@ abstract class ChatbotModule {
     abstract fun bindChatbotUsageRepository(
         impl: ChatbotUsageRepositoryImpl
     ): ChatbotUsageRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChatbotTokenProvider(
+        impl: FirebaseChatbotTokenProvider
+    ): ChatbotTokenProvider
 }

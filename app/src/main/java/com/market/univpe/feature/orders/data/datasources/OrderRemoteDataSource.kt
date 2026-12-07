@@ -3,6 +3,7 @@ package com.market.univpe.feature.orders.data.datasources
 import android.util.Log
 import com.market.univpe.feature.orders.data.models.OrderEntity
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -165,6 +166,23 @@ class OrderRemoteDataSource @Inject constructor(
                 }
             }
         awaitClose { subscription.remove() }
+    }
+
+    /** Lectura única desde el servidor (sin caché local): para consultas puntuales como el chatbot. */
+    suspend fun getOrdersByBuyerOnce(buyerId: String): List<OrderEntity> {
+        val snapshot = ordersCollection
+            .whereEqualTo("buyerId", buyerId)
+            .get(Source.SERVER)
+            .await()
+        return snapshot.toObjects(OrderEntity::class.java)
+    }
+
+    suspend fun getOrdersBySellerOnce(sellerId: String): List<OrderEntity> {
+        val snapshot = ordersCollection
+            .whereEqualTo("sellerId", sellerId)
+            .get(Source.SERVER)
+            .await()
+        return snapshot.toObjects(OrderEntity::class.java)
     }
 
     suspend fun getOrderById(orderId: String): OrderEntity? {

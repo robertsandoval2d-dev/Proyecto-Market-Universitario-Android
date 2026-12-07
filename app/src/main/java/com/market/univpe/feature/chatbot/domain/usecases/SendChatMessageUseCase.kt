@@ -3,15 +3,19 @@ package com.market.univpe.feature.chatbot.domain.usecases
 import com.market.univpe.feature.auth.domain.usecases.GetCurrentUserIdUseCase
 import com.market.univpe.feature.business.domain.models.ProductDraft
 import com.market.univpe.feature.chatbot.domain.models.BotReply
+import com.market.univpe.feature.chatbot.domain.models.ChatTurn
 import com.market.univpe.feature.chatbot.domain.models.ChatbotError
 import com.market.univpe.feature.chatbot.domain.models.ChatbotException
+import com.market.univpe.feature.chatbot.domain.models.consumesQuota
 import com.market.univpe.feature.chatbot.domain.policy.ChatbotPolicy
 import com.market.univpe.feature.chatbot.domain.policy.ChatbotQuotaGuard
 import com.market.univpe.feature.chatbot.domain.policy.QuotaDecision
+import com.market.univpe.feature.chatbot.domain.policy.QuotaPermit
 import com.market.univpe.feature.chatbot.domain.policy.ResponseSanitizer
 import com.market.univpe.feature.chatbot.domain.repositories.ChatbotRepository
 import com.market.univpe.feature.chatbot.domain.repositories.ChatbotSessionRepository
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 class SendChatMessageUseCase @Inject constructor(
     private val repository: ChatbotRepository,
@@ -20,6 +24,19 @@ class SendChatMessageUseCase @Inject constructor(
     private val sanitizer: ResponseSanitizer,
     private val getCurrentUserIdUseCase: GetCurrentUserIdUseCase
 ) {
+    fun isAvailable(): Boolean = repository.isAvailable()
+
+    /** Bloqueo vigente del usuario actual (fuente única: el guard). */
+    fun currentBlock(nowMillis: Long = System.currentTimeMillis()): QuotaDecision.Blocked? {
+        val uid = getCurrentUserIdUseCase().orEmpty()
+        if (uid.isBlank()) return null
+        return quotaGuard.peek(uid, nowMillis)
+    }
+
+    /**
+     * Envía [userText] al asistente. El historial se lee ANTES de que el mensaje en curso
+     * exista en él: el texto viaja una sola vez (campo `message` del contrato).
+     */
     suspend operator fun invoke(
         userText: String,
         activeDraft: ProductDraft?
@@ -29,9 +46,11 @@ class SendChatMessageUseCase @Inject constructor(
         }
 
         val uid = getCurrentUserIdUseCase().orEmpty()
-        val nowMillis = System.currentTimeMillis()
+        if (uid.isBlank()) {
+            return Result.failure(ChatbotException(ChatbotError.SessionExpired))
+        }
 
-        when (val decision = quotaGuard.check(uid = uid, nowMillis = nowMillis)) {
+        val permit: QuotaPermit = when (val decision = quotaGuard.tryAcquire(uid)) {
             is QuotaDecision.Blocked -> {
                 return Result.failure(
                     ChatbotException(
@@ -42,49 +61,58 @@ class SendChatMessageUseCase @Inject constructor(
                     )
                 )
             }
-            QuotaDecision.Allowed -> Unit
+            is QuotaDecision.Allowed -> decision.permit
         }
 
         val cleanUserText = userText.trim().take(ChatbotPolicy.INPUT_MAX_CHARS)
-        val fullHistory = sessionRepository.history(uid)
+        val history = sessionRepository.history(uid)
 
-        val firstAttempt = repository.sendMessage(
-            history = fullHistory,
-            userText = cleanUserText,
-            draft = activeDraft
-        )
-
-        val finalAttempt = if (
-            firstAttempt.isFailure &&
-            (firstAttempt.exceptionOrNull() as? ChatbotException)?.error is ChatbotError.RequestTooLarge &&
-            fullHistory.size > 2
-        ) {
-            repository.sendMessage(
-                history = fullHistory.takeLast(2),
-                userText = cleanUserText,
-                draft = activeDraft
-            )
-        } else {
-            firstAttempt
+        val outcome = try {
+            sendWithSmallerHistoryFallback(history, cleanUserText, activeDraft)
+        } catch (e: CancellationException) {
+            // Nadie recibirá el resultado: no se penaliza la cuota local.
+            quotaGuard.release(permit)
+            throw e
         }
 
-        return finalAttempt.fold(
-            onSuccess = { rawReply ->
-                quotaGuard.recordCall(uid = uid, nowMillis = System.currentTimeMillis())
-                val sanitizedText = sanitizer.sanitize(rawReply.text, rawReply.intent)
-                Result.success(rawReply.copy(text = sanitizedText))
-            },
-            onFailure = { throwable ->
-                val botError = (throwable as? ChatbotException)?.error ?: ChatbotError.Unknown
-                if (botError is ChatbotError.RateLimited) {
-                    quotaGuard.onRateLimited(
-                        retryAfterSeconds = botError.retryAfterSeconds,
-                        isDaily = botError.isDaily,
-                        nowMillis = System.currentTimeMillis()
-                    )
-                }
-                Result.failure(ChatbotException(botError, throwable))
-            }
-        )
+        outcome.onSuccess { rawReply ->
+            val sanitized = sanitizer.sanitize(rawReply.text, rawReply.intent)
+            return Result.success(rawReply.copy(text = sanitized))
+        }
+
+        val throwable = outcome.exceptionOrNull()
+        val exception = (throwable as? ChatbotException)
+            ?: ChatbotException(ChatbotError.Unknown, throwable)
+        val error = exception.error
+
+        if (error is ChatbotError.RateLimited) {
+            quotaGuard.onRateLimited(
+                uid = uid,
+                retryAfterSeconds = error.retryAfterSeconds,
+                isDaily = error.isDaily
+            )
+        }
+        if (!error.consumesQuota()) {
+            quotaGuard.release(permit)
+        }
+        return Result.failure(exception)
+    }
+
+    private suspend fun sendWithSmallerHistoryFallback(
+        history: List<ChatTurn>,
+        userText: String,
+        draft: ProductDraft?
+    ): Result<BotReply> {
+        val first = repository.sendMessage(history = history, userText = userText, draft = draft)
+        val failure = (first.exceptionOrNull() as? ChatbotException)?.error
+        // 413 no consume cuota en el backend: se reintenta una vez con el contexto mínimo.
+        if (failure is ChatbotError.RequestTooLarge && history.size > 2) {
+            return repository.sendMessage(
+                history = history.takeLast(2),
+                userText = userText,
+                draft = draft
+            )
+        }
+        return first
     }
 }

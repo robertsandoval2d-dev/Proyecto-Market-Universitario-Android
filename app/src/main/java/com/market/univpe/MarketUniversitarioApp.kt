@@ -4,10 +4,8 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.google.firebase.Firebase
-import com.google.firebase.appcheck.appCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.initialize
+import com.market.univpe.feature.chatbot.data.datasources.ChatbotAuthSessionCleaner
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -16,6 +14,9 @@ class MarketUniversitarioApp : Application(), Configuration.Provider {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
+
+    @Inject
+    lateinit var chatbotAuthSessionCleaner: ChatbotAuthSessionCleaner
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
@@ -26,12 +27,11 @@ class MarketUniversitarioApp : Application(), Configuration.Provider {
         super.onCreate()
         Firebase.initialize(this)
 
-        val providerFactory = if (BuildConfig.DEBUG) {
-            DebugAppCheckProviderFactory.getInstance()
-        } else {
-            PlayIntegrityAppCheckProviderFactory.getInstance()
-        }
+        // Debug: proveedor de depuración. Release: Play Integrity. Cada variante aporta su propia
+        // implementación de AppCheckInstaller, así el código de release no referencia la librería de debug.
+        AppCheckInstaller.install()
 
-        Firebase.appCheck.installAppCheckProviderFactory(providerFactory)
+        // Limpia la conversación del chatbot (mensajes, borrador, PIN en memoria) al cambiar o cerrar sesión.
+        chatbotAuthSessionCleaner.start()
     }
 }

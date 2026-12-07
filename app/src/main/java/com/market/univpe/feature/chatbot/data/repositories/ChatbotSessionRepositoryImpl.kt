@@ -1,8 +1,10 @@
 package com.market.univpe.feature.chatbot.data.repositories
 
+import com.market.univpe.feature.business.domain.models.ProductDraft
 import com.market.univpe.feature.chatbot.data.datasources.ChatbotSessionStore
 import com.market.univpe.feature.chatbot.domain.models.ActiveOrderSummary
 import com.market.univpe.feature.chatbot.domain.models.ChatMessage
+import com.market.univpe.feature.chatbot.domain.models.ChatSession
 import com.market.univpe.feature.chatbot.domain.models.ChatTurn
 import com.market.univpe.feature.chatbot.domain.repositories.ChatbotSessionRepository
 import javax.inject.Inject
@@ -14,20 +16,29 @@ class ChatbotSessionRepositoryImpl @Inject constructor(
     private val store: ChatbotSessionStore
 ) : ChatbotSessionRepository {
 
-    override fun observeMessages(uid: String): StateFlow<List<ChatMessage>> =
-        store.observeMessages(uid)
+    override fun observeSession(uid: String): StateFlow<ChatSession> =
+        store.observeSession(uid)
 
-    override fun getMessages(uid: String): List<ChatMessage> =
-        store.getMessages(uid)
+    override fun getSession(uid: String): ChatSession =
+        store.getSession(uid)
 
-    override fun append(uid: String, message: ChatMessage) =
-        store.append(uid, message)
+    override fun appendMessage(uid: String, message: ChatMessage) =
+        store.appendMessage(uid, message)
+
+    override fun setDraft(uid: String, draft: ProductDraft, publishFlowActive: Boolean) =
+        store.setDraft(uid, draft, publishFlowActive)
+
+    override fun markDraftCardOpened(uid: String, messageId: String) =
+        store.markDraftCardOpened(uid, messageId)
+
+    override fun history(uid: String): List<ChatTurn> =
+        store.history(uid)
+
+    override fun commitTurn(uid: String, userText: String, assistantText: String) =
+        store.commitTurn(uid, userText, assistantText)
 
     override fun clear(uid: String) =
         store.clear(uid)
-
-    override fun history(uid: String): List<ChatTurn> =
-        store.historyForLlm(uid)
 
     override fun getCachedOrders(uid: String, nowMillis: Long): List<ActiveOrderSummary>? =
         store.getCachedOrders(uid, nowMillis)

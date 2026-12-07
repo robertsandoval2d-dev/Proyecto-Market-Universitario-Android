@@ -19,19 +19,14 @@ private val mapsApiKey: String = localProps.getProperty("MAPS_API_KEY")
     ?: project.findProperty("MAPS_API_KEY")?.toString()
     ?: ""
 
-private val groqApiKey: String = (
-    localProps.getProperty("GROQ_API_KEY")
-        ?: project.findProperty("GROQ_API_KEY")?.toString()
-        ?: System.getenv("GROQ_API_KEY")
-        ?: ""
-).trim().replace("\"", "\\\"")
-
-private val groqBaseUrl: String = (
-    localProps.getProperty("GROQ_BASE_URL")
-        ?: project.findProperty("GROQ_BASE_URL")?.toString()
-        ?: System.getenv("GROQ_BASE_URL")
-        ?: "https://api.groq.com/openai/v1/"
-).trim().let { if (it.endsWith("/")) it else "$it/" }.replace("\"", "\\\"")
+// URL base del proxy del chatbot en Cloud Run (no es un secreto: la autenticación va en cada
+// petición con Firebase Auth + App Check). Por defecto, el mismo servicio de Cloud Run que usa visión.
+private val chatbotProxyBaseUrl: String = (
+    localProps.getProperty("CHATBOT_PROXY_BASE_URL")
+        ?: project.findProperty("CHATBOT_PROXY_BASE_URL")?.toString()
+        ?: System.getenv("CHATBOT_PROXY_BASE_URL")
+        ?: "https://market-univpe-chatbot-proxy-367008890014.us-central1.run.app/"
+).trim().let { if (it.isEmpty() || it.endsWith("/")) it else "$it/" }.replace("\"", "\\\"")
 
 android {
     namespace = "com.market.univpe"
@@ -48,8 +43,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
-        buildConfigField("String", "GROQ_API_KEY", "\"$groqApiKey\"")
-        buildConfigField("String", "GROQ_BASE_URL", "\"$groqBaseUrl\"")
+        buildConfigField("String", "CHATBOT_PROXY_BASE_URL", "\"$chatbotProxyBaseUrl\"")
     }
 
     buildTypes {
@@ -78,7 +72,6 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.firebase.appcheck.debug)
     implementation(libs.google.fonts)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.exifinterface)
@@ -118,12 +111,15 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // El proveedor de depuración de App Check solo existe en builds debug (ver src/debug/.../AppCheckInstaller.kt).
+    debugImplementation(libs.firebase.appcheck.debug)
 
     implementation(platform("com.google.firebase:firebase-bom:35.1.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-storage")
     implementation("com.google.firebase:firebase-ai")
+    implementation("com.google.firebase:firebase-appcheck")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.code.gson:gson:2.11.0")
 

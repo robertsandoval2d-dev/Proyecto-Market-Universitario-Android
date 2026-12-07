@@ -14,5 +14,7 @@ data class ActiveOrderSummary(
     val role: OrderParticipantRole,
     val counterpartName: String,
     val meetingPointName: String?,
-    val pin: String?
+    val pin: String?,
+    /** `true` cuando el PIN fue retirado de memoria por caducidad de visibilidad. */
+    val pinHidden: Boolean = false
 )

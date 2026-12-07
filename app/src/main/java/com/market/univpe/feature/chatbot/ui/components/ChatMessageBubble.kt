@@ -14,30 +14,40 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.market.univpe.R
+import com.market.univpe.feature.business.domain.models.ItemType
 import com.market.univpe.feature.chatbot.domain.models.ChatCard
 import com.market.univpe.feature.chatbot.domain.models.ChatMessage
 import com.market.univpe.feature.chatbot.domain.models.ChatRole
 
+/**
+ * @param canRetry la pantalla decide si el reintento es posible ahora (último mensaje, sin turno
+ *   en curso, sin bloqueo de cuota); el mensaje aporta QUÉ operación se repite ([ChatMessage.retry]).
+ * @param isLastMessage el formulario manual solo se ofrece en el último mensaje.
+ */
 @Composable
 fun ChatMessageBubble(
     message: ChatMessage,
-    isOffline: Boolean,
-    publishFlowActive: Boolean,
-    showRetryButton: Boolean,
+    isLastMessage: Boolean,
+    canRetry: Boolean,
     onProductClick: (String) -> Unit,
     onOrderClick: (String) -> Unit,
     onViewAllFeedClick: () -> Unit,
     onViewAllOrdersClick: () -> Unit,
     onGoToBusinessClick: () -> Unit,
-    onOpenDraftInFormClick: () -> Unit,
-    onOpenEmptyFormClick: () -> Unit,
-    onRetryClick: () -> Unit,
+    onOpenDraftInFormClick: (messageId: String) -> Unit,
+    onOpenEmptyFormClick: (ItemType) -> Unit,
+    onRetryClick: (messageId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isUser = message.role == ChatRole.USER
+    // El texto no cambia entre recomposiciones: se divide una sola vez.
+    val lines = remember(message.text) { message.text.split("\n") }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -80,7 +90,6 @@ fun ChatMessageBubble(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val lines = message.text.split("\n")
                 lines.forEach { line ->
                     val trimmed = line.trim()
                     if (trimmed.startsWith("• ") || trimmed.startsWith("- ")) {
@@ -131,6 +140,7 @@ fun ChatMessageBubble(
                             ActiveOrdersSection(
                                 items = card.items,
                                 extraCount = card.extraCount,
+                                pinsVisibleUntilMillis = card.pinsVisibleUntilMillis,
                                 onOrderClick = onOrderClick,
                                 onViewAllClick = onViewAllOrdersClick
                             )
@@ -146,7 +156,8 @@ fun ChatMessageBubble(
                         is ChatCard.DraftReady -> {
                             DraftReadyCard(
                                 draft = card.draft,
-                                onOpenFormClick = onOpenDraftInFormClick
+                                isOpened = card.isOpened,
+                                onOpenFormClick = { onOpenDraftInFormClick(message.id) }
                             )
                         }
                     }
@@ -154,29 +165,30 @@ fun ChatMessageBubble(
             }
         }
 
-        if (!isUser && message.isError) {
-            if (isOffline && publishFlowActive) {
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = onOpenEmptyFormClick,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "Abrir formulario vacío",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            } else if (showRetryButton) {
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = onRetryClick,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "Reintentar",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
+        val manualFormType = message.manualFormItemType
+        if (!isUser && message.isError && isLastMessage && manualFormType != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = { onOpenEmptyFormClick(manualFormType) },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.chatbot_open_empty_form),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+
+        if (!isUser && message.isError && message.retry != null && canRetry) {
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = { onRetryClick(message.id) },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.chatbot_retry),
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
     }

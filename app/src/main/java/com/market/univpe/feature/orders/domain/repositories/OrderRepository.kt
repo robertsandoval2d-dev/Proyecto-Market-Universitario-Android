@@ -1,5 +1,6 @@
 package com.market.univpe.feature.orders.domain.repositories
 
+import android.net.Uri
 import com.market.univpe.feature.orders.domain.models.MeetingPoint
 import com.market.univpe.feature.orders.domain.models.Message
 import com.market.univpe.feature.orders.domain.models.Order
@@ -20,6 +21,13 @@ interface OrderRepository {
 
     fun getOrdersBySeller(sellerId: String): Flow<List<Order>>
 
+    /**
+     * Lectura única y fresca (servidor) de los pedidos del usuario como comprador y vendedor.
+     * Sincroniza Room respetando `isSynced` y falla si no hay respuesta del servidor
+     * (no devuelve la caché local como si fuera actual).
+     */
+    suspend fun getOrdersSnapshot(userId: String): Result<List<Order>>
+
     suspend fun updateOrderStatus(orderId: String, newStatus: OrderStatus): Result<Unit>
 
     suspend fun updateMeetingPoint(orderId: String, meetingPoint: MeetingPoint): Result<Unit>
@@ -27,5 +35,5 @@ interface OrderRepository {
     suspend fun confirmDeliveryWithPin(orderId: String): Result<Unit>
 
     suspend fun sendTextMessage(message: Message): Result<Unit>
-    suspend fun sendVoiceMessage(message: Message, localAudioUri: android.net.Uri): Result<Unit>
+    suspend fun sendVoiceMessage(message: Message, localAudioUri: Uri): Result<Unit>
 }

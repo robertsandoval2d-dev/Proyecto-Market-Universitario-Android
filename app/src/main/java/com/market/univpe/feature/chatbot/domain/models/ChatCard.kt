@@ -13,16 +13,25 @@ sealed interface ChatCard {
         val totalCount: Int
     ) : ChatCard
 
+    /**
+     * @param pinsVisibleUntilMillis instante a partir del cual los PIN de entrega dejan de mostrarse.
+     */
     data class ActiveOrders(
         val items: List<ActiveOrderSummary>,
-        val extraCount: Int
+        val extraCount: Int,
+        val pinsVisibleUntilMillis: Long
     ) : ChatCard
 
     data class BusinessGate(
         val reason: BusinessGateReason
     ) : ChatCard
 
+    /**
+     * Instantánea del borrador en el momento de mostrarse la tarjeta.
+     * [isOpened] pasa a `true` cuando ya se abrió el formulario con este borrador.
+     */
     data class DraftReady(
-        val draft: ProductDraft
+        val draft: ProductDraft,
+        val isOpened: Boolean = false
     ) : ChatCard
 }

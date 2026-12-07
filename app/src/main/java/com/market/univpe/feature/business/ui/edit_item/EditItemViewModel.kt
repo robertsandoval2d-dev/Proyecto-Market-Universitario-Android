@@ -52,24 +52,17 @@ class EditItemViewModel @Inject constructor(
         } else if (!draftIdArg.isNullOrBlank()) {
             val draft = productDraftStore.consume(draftIdArg)
             if (draft != null) {
-                val resolvedCategory = draft.categoryId?.let {
-                    try {
-                        ProductCategory.fromId(it)
-                    } catch (_: Exception) {
-                        null
+                // `fromId` nunca lanza: devuelve OTHER para ids desconocidos.
+                val resolvedCategory = draft.categoryId
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { ProductCategory.fromId(it) }
+                val validCategoryId = resolvedCategory?.id ?: _state.value.category
+                val validTags = resolvedCategory
+                    ?.let { category ->
+                        val allowed = category.tags.toSet()
+                        draft.tags.filter { it in allowed }
                     }
-                }
-                val validCategoryId = if (!draft.categoryId.isNullOrBlank() && resolvedCategory != null) {
-                    resolvedCategory.id
-                } else {
-                    _state.value.category
-                }
-                val validTags = if (resolvedCategory != null) {
-                    val allowed = resolvedCategory.tags.toSet()
-                    draft.tags.filter { it in allowed }
-                } else {
-                    emptyList()
-                }
+                    ?: emptyList()
                 val formattedPrice = draft.price?.let {
                     String.format(Locale.US, "%.2f", it)
                 }.orEmpty()

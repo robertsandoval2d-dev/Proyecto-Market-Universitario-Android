@@ -11,6 +11,9 @@ interface ProductRepository {
     suspend fun getPublicProductsByBusiness(businessId: String): Result<List<Product>>
     suspend fun getCandidateProducts(topTags: List<String>): Result<List<Product>>
     fun getProducts(): Flow<List<Product>>
+
+    /** Una sola lectura acotada de productos disponibles (máximo [limit] documentos). */
+    suspend fun getAvailableProducts(limit: Int): Result<List<Product>>
     suspend fun updateProduct(product: Product): Result<Unit>
     suspend fun updateBusinessNameInProducts(businessId: String, newBusinessName: String): Result<Unit>
     suspend fun incrementViews(productId: String): Result<Unit>

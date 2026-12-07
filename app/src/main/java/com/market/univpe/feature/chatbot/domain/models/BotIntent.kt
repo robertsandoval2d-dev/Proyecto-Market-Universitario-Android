@@ -10,9 +10,10 @@ enum class BotIntent {
     OUT_OF_SCOPE;
 
     companion object {
-        fun fromWire(raw: String?): BotIntent {
-            val normalized = raw?.trim()?.uppercase() ?: return CHAT
-            return entries.firstOrNull { it.name == normalized } ?: CHAT
+        /** Devuelve `null` si el intent falta o no es reconocido. */
+        fun fromWireOrNull(raw: String?): BotIntent? {
+            val normalized = raw?.trim()?.uppercase() ?: return null
+            return entries.firstOrNull { it.name == normalized }
         }
     }
 }

@@ -25,10 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.market.univpe.R
 import com.market.univpe.feature.chatbot.domain.models.ProductSummary
 import java.util.Locale
 
@@ -59,9 +61,9 @@ fun ProductResultsSection(
             ) {
                 Text(
                     text = if (totalCount > items.size) {
-                        "Ver todos en Inicio ($totalCount)"
+                        stringResource(R.string.chatbot_view_all_feed_count, totalCount)
                     } else {
-                        "Ver todos en Inicio"
+                        stringResource(R.string.chatbot_view_all_feed)
                     },
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -79,7 +81,10 @@ fun ProductChatCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(
+                onClickLabel = stringResource(R.string.chatbot_open_product, product.name),
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface

@@ -1,5 +1,6 @@
 package com.market.univpe.feature.chatbot.ui.chatbot
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,18 +34,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.market.univpe.R
 import com.market.univpe.core.theme.MarketUniversitarioTheme
 import com.market.univpe.feature.business.domain.models.ItemType
 import com.market.univpe.feature.business.domain.models.ProductDraft
@@ -53,6 +59,7 @@ import com.market.univpe.feature.chatbot.domain.models.ActiveOrderSummary
 import com.market.univpe.feature.chatbot.domain.models.BusinessGateReason
 import com.market.univpe.feature.chatbot.domain.models.ChatCard
 import com.market.univpe.feature.chatbot.domain.models.ChatMessage
+import com.market.univpe.feature.chatbot.domain.models.ChatRetry
 import com.market.univpe.feature.chatbot.domain.models.ChatRole
 import com.market.univpe.feature.chatbot.domain.models.ChatbotError
 import com.market.univpe.feature.chatbot.domain.models.OrderParticipantRole
@@ -61,8 +68,8 @@ import com.market.univpe.feature.chatbot.ui.components.ChatInputBar
 import com.market.univpe.feature.chatbot.ui.components.ChatMessageBubble
 import com.market.univpe.feature.chatbot.ui.components.QuickActionChips
 import com.market.univpe.feature.chatbot.ui.components.TypingIndicator
-import kotlinx.coroutines.delay
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 
 @Composable
 fun ChatbotRoute(
@@ -77,21 +84,35 @@ fun ChatbotRoute(
 ) {
     val state by viewModel.state.collectAsState()
     val inputFocusRequester = remember { FocusRequester() }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(Unit) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is ChatbotEffect.NavigateToProduct -> onNavigateToProduct(effect.productId)
-                is ChatbotEffect.NavigateToOrderChat -> onNavigateToOrderChat(effect.orderId)
-                ChatbotEffect.NavigateToFeed -> onNavigateToFeed()
-                ChatbotEffect.NavigateToOrdersTab -> onNavigateToOrdersTab()
-                ChatbotEffect.NavigateToBusinessTab -> onNavigateToBusinessTab()
-                is ChatbotEffect.NavigateToEditItem -> {
-                    onNavigateToEditItem(effect.itemType, effect.draftId)
-                }
-                ChatbotEffect.NavigateBack -> onNavigateBack()
-                ChatbotEffect.FocusInput -> {
-                    runCatching { inputFocusRequester.requestFocus() }
+    // Los callbacks pueden cambiar entre recomposiciones sin reiniciar la colección.
+    val currentNavigateBack by rememberUpdatedState(onNavigateBack)
+    val currentNavigateToProduct by rememberUpdatedState(onNavigateToProduct)
+    val currentNavigateToOrderChat by rememberUpdatedState(onNavigateToOrderChat)
+    val currentNavigateToFeed by rememberUpdatedState(onNavigateToFeed)
+    val currentNavigateToOrdersTab by rememberUpdatedState(onNavigateToOrdersTab)
+    val currentNavigateToBusinessTab by rememberUpdatedState(onNavigateToBusinessTab)
+    val currentNavigateToEditItem by rememberUpdatedState(onNavigateToEditItem)
+
+    // Los efectos solo se consumen con la pantalla al menos en STARTED; si llegan antes
+    // quedan en el canal del ViewModel y se entregan al volver (no se navega en segundo plano).
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.effects.collect { effect ->
+                when (effect) {
+                    is ChatbotEffect.NavigateToProduct -> currentNavigateToProduct(effect.productId)
+                    is ChatbotEffect.NavigateToOrderChat -> currentNavigateToOrderChat(effect.orderId)
+                    ChatbotEffect.NavigateToFeed -> currentNavigateToFeed()
+                    ChatbotEffect.NavigateToOrdersTab -> currentNavigateToOrdersTab()
+                    ChatbotEffect.NavigateToBusinessTab -> currentNavigateToBusinessTab()
+                    is ChatbotEffect.NavigateToEditItem -> {
+                        currentNavigateToEditItem(effect.itemType, effect.draftId)
+                    }
+                    ChatbotEffect.NavigateBack -> currentNavigateBack()
+                    ChatbotEffect.FocusInput -> {
+                        runCatching { inputFocusRequester.requestFocus() }
+                    }
                 }
             }
         }
@@ -104,6 +125,13 @@ fun ChatbotRoute(
     )
 }
 
+@StringRes
+private fun unavailableBannerRes(error: ChatbotError): Int = when (error) {
+    ChatbotError.SessionExpired -> R.string.chatbot_banner_session_expired
+    ChatbotError.Forbidden -> R.string.chatbot_banner_restricted
+    else -> R.string.chatbot_banner_unavailable
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatbotScreen(
@@ -114,26 +142,24 @@ fun ChatbotScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    // Cuenta regresiva activa cuando existe bloqueo temporal por cuota/429
-    var remainingBlockSeconds by remember(state.blockedUntilMillis) {
-        mutableIntStateOf(computeRemainingSeconds(state.blockedUntilMillis))
-    }
-
-    LaunchedEffect(state.blockedUntilMillis) {
-        val target = state.blockedUntilMillis ?: run {
-            remainingBlockSeconds = 0
-            return@LaunchedEffect
+    // Cuenta regresiva mientras exista un bloqueo temporal (429 o cuota local).
+    val blockUntilMillis = state.block?.untilMillis
+    val remainingBlockSeconds by produceState(
+        initialValue = computeRemainingSeconds(blockUntilMillis),
+        key1 = blockUntilMillis
+    ) {
+        if (blockUntilMillis == null) {
+            value = 0
+            return@produceState
         }
         while (true) {
-            val left = computeRemainingSeconds(target)
-            remainingBlockSeconds = left
+            val left = computeRemainingSeconds(blockUntilMillis)
+            value = left
             if (left <= 0) break
             delay(1_000L)
         }
     }
-
     val isTemporarilyBlocked = remainingBlockSeconds > 0
-    val isSendBlocked = isTemporarilyBlocked
 
     LaunchedEffect(state.messages.size, state.isThinking) {
         val totalItems = state.messages.size + if (state.isThinking) 1 else 0
@@ -149,12 +175,12 @@ fun ChatbotScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Asistente Market",
+                            text = stringResource(R.string.chatbot_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "UNMSM Marketplace",
+                            text = stringResource(R.string.chatbot_subtitle),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -164,7 +190,7 @@ fun ChatbotScreen(
                     IconButton(onClick = { onEvent(ChatbotEvent.BackClicked) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
+                            contentDescription = stringResource(R.string.chatbot_cd_back)
                         )
                     }
                 },
@@ -173,7 +199,7 @@ fun ChatbotScreen(
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Opciones"
+                                contentDescription = stringResource(R.string.chatbot_cd_options)
                             )
                         }
                         DropdownMenu(
@@ -181,7 +207,7 @@ fun ChatbotScreen(
                             onDismissRequest = { menuExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Limpiar conversación") },
+                                text = { Text(stringResource(R.string.chatbot_menu_clear)) },
                                 onClick = {
                                     menuExpanded = false
                                     onEvent(ChatbotEvent.ClearConversationClicked)
@@ -204,6 +230,7 @@ fun ChatbotScreen(
             ) {
                 HorizontalDivider()
                 QuickActionChips(
+                    enabled = !state.isThinking,
                     onActionClick = { action ->
                         onEvent(ChatbotEvent.QuickActionClicked(action))
                     }
@@ -211,10 +238,10 @@ fun ChatbotScreen(
                 ChatInputBar(
                     input = state.input,
                     isThinking = state.isThinking,
-                    isSendBlocked = isSendBlocked,
+                    isLlmPaused = isTemporarilyBlocked || state.aiUnavailable != null,
                     onInputChanged = { onEvent(ChatbotEvent.InputChanged(it)) },
                     onSendClicked = { onEvent(ChatbotEvent.SendClicked) },
-                    modifier = Modifier.focusRequester(inputFocusRequester)
+                    focusRequester = inputFocusRequester
                 )
             }
         }
@@ -224,19 +251,23 @@ fun ChatbotScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            val statusBannerText = when {
-                isTemporarilyBlocked && !state.blockedIsDaily ->
-                    "Muchas consultas. Intenta en ${remainingBlockSeconds} s."
-                isTemporarilyBlocked && state.blockedIsDaily ->
-                    ChatbotCannedReplies.DAILY_QUOTA_EXCEEDED
-                state.aiUnavailable != null ->
-                    ChatbotCannedReplies.ASSISTANT_UNAVAILABLE
+            val aiUnavailable = state.aiUnavailable
+            val transientBanner = state.banner?.takeIf { it.isNotBlank() }
+            val isDailyBlock = state.block?.isDaily == true
+
+            val statusBannerText: String? = when {
+                isTemporarilyBlocked && !isDailyBlock ->
+                    stringResource(R.string.chatbot_banner_rate_limit, remainingBlockSeconds)
+                isTemporarilyBlocked ->
+                    stringResource(R.string.chatbot_banner_daily_quota)
+                aiUnavailable != null ->
+                    stringResource(unavailableBannerRes(aiUnavailable))
                 state.isOffline ->
-                    ChatbotCannedReplies.OFFLINE
-                !state.banner.isNullOrBlank() ->
-                    state.banner
-                else -> null
+                    stringResource(R.string.chatbot_banner_offline)
+                else -> transientBanner
             }
+            val isDismissibleBanner = transientBanner != null &&
+                statusBannerText == transientBanner
 
             if (statusBannerText != null) {
                 Surface(
@@ -256,9 +287,9 @@ fun ChatbotScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.weight(1f)
                         )
-                        if (state.banner != null && !isTemporarilyBlocked && state.aiUnavailable == null && !state.isOffline) {
+                        if (isDismissibleBanner) {
                             TextButton(onClick = { onEvent(ChatbotEvent.DismissBanner) }) {
-                                Text("OK")
+                                Text(stringResource(R.string.chatbot_banner_dismiss))
                             }
                         }
                     }
@@ -278,25 +309,24 @@ fun ChatbotScreen(
                     key = { _, msg -> msg.id }
                 ) { index, message ->
                     val isLastMessage = index == state.messages.lastIndex
-                    val showRetry = isLastMessage &&
-                        message.isError &&
-                        !state.lastUserText.isNullOrBlank() &&
+                    // QUÉ se reintenta lo define el mensaje; aquí solo si es posible reintentar ahora.
+                    val canRetry = isLastMessage &&
+                        !state.isThinking &&
                         state.aiUnavailable == null &&
                         !isTemporarilyBlocked
 
                     ChatMessageBubble(
                         message = message,
-                        isOffline = state.isOffline,
-                        publishFlowActive = state.publishFlowActive,
-                        showRetryButton = showRetry,
+                        isLastMessage = isLastMessage,
+                        canRetry = canRetry,
                         onProductClick = { onEvent(ChatbotEvent.ProductCardClicked(it)) },
                         onOrderClick = { onEvent(ChatbotEvent.OrderCardClicked(it)) },
                         onViewAllFeedClick = { onEvent(ChatbotEvent.ViewAllFeedClicked) },
                         onViewAllOrdersClick = { onEvent(ChatbotEvent.ViewAllOrdersClicked) },
                         onGoToBusinessClick = { onEvent(ChatbotEvent.GoToBusinessClicked) },
-                        onOpenDraftInFormClick = { onEvent(ChatbotEvent.OpenDraftInFormClicked) },
-                        onOpenEmptyFormClick = { onEvent(ChatbotEvent.OpenEmptyFormClicked) },
-                        onRetryClick = { onEvent(ChatbotEvent.RetryLastClicked) }
+                        onOpenDraftInFormClick = { onEvent(ChatbotEvent.OpenDraftInFormClicked(it)) },
+                        onOpenEmptyFormClick = { onEvent(ChatbotEvent.OpenEmptyFormClicked(it)) },
+                        onRetryClick = { onEvent(ChatbotEvent.RetryClicked(it)) }
                     )
                 }
 
@@ -381,7 +411,8 @@ private fun ChatbotCardsPreview() {
                                         pin = "0482"
                                     )
                                 ),
-                                extraCount = 0
+                                extraCount = 0,
+                                pinsVisibleUntilMillis = Long.MAX_VALUE
                             )
                         )
                     )
@@ -427,19 +458,20 @@ private fun ChatbotBusinessAndDraftPreview() {
     }
 }
 
-@Preview(showBackground = true, name = "Chatbot - Offline y Cuota")
+@Preview(showBackground = true, name = "Chatbot - Offline en publicación")
 @Composable
 private fun ChatbotOfflinePreview() {
     MarketUniversitarioTheme {
         ChatbotScreen(
             state = ChatbotState(
                 isOffline = true,
-                publishFlowActive = true,
                 messages = listOf(
                     ChatMessage(
                         role = ChatRole.ASSISTANT,
                         text = ChatbotCannedReplies.OFFLINE,
-                        isError = true
+                        isError = true,
+                        retry = ChatRetry.Resend("Quiero publicar: polo a 25 soles"),
+                        manualFormItemType = ItemType.PRODUCT
                     )
                 )
             ),

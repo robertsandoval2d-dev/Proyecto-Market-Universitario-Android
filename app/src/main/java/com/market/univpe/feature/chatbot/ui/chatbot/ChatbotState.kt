@@ -1,25 +1,27 @@
 package com.market.univpe.feature.chatbot.ui.chatbot
 
 import com.market.univpe.feature.business.domain.models.ItemType
-import com.market.univpe.feature.business.domain.models.ProductDraft
 import com.market.univpe.feature.chatbot.domain.models.ChatMessage
 import com.market.univpe.feature.chatbot.domain.models.ChatbotError
-import com.market.univpe.feature.chatbot.domain.models.PublishEligibility
 import com.market.univpe.feature.chatbot.domain.models.QuickAction
 
+/** Bloqueo por cuota vigente. La fuente de verdad es `ChatbotQuotaGuard`. */
+data class QuotaBlock(
+    val untilMillis: Long,
+    val isDaily: Boolean
+)
+
 data class ChatbotState(
+    /** Proviene de la sesión (`ChatbotSessionRepository`), no se duplica en el ViewModel. */
     val messages: List<ChatMessage> = emptyList(),
     val input: String = "",
     val isThinking: Boolean = false,
     val isOffline: Boolean = false,
+    /** No nulo cuando el asistente no puede usarse (sin configurar, sesión expirada, cuenta restringida). */
     val aiUnavailable: ChatbotError? = null,
-    val blockedUntilMillis: Long? = null,
-    val blockedIsDaily: Boolean = false,
-    val draft: ProductDraft = ProductDraft(),
-    val eligibility: PublishEligibility? = null,
-    val publishFlowActive: Boolean = false,
-    val banner: String? = null,
-    val lastUserText: String? = null
+    val block: QuotaBlock? = null,
+    /** Aviso transitorio y descartable. */
+    val banner: String? = null
 )
 
 sealed interface ChatbotEvent {
@@ -31,9 +33,9 @@ sealed interface ChatbotEvent {
     data object ViewAllFeedClicked : ChatbotEvent
     data object ViewAllOrdersClicked : ChatbotEvent
     data object GoToBusinessClicked : ChatbotEvent
-    data object OpenDraftInFormClicked : ChatbotEvent
-    data object OpenEmptyFormClicked : ChatbotEvent
-    data object RetryLastClicked : ChatbotEvent
+    data class OpenDraftInFormClicked(val messageId: String) : ChatbotEvent
+    data class OpenEmptyFormClicked(val itemType: ItemType) : ChatbotEvent
+    data class RetryClicked(val messageId: String) : ChatbotEvent
     data object ClearConversationClicked : ChatbotEvent
     data object DismissBanner : ChatbotEvent
     data object BackClicked : ChatbotEvent

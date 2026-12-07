@@ -7,7 +7,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.market.univpe.R
 import com.market.univpe.feature.chatbot.domain.models.BusinessGateReason
 
 @Composable
@@ -23,8 +25,8 @@ fun BusinessGateCard(
     ) {
         Text(
             text = when (reason) {
-                BusinessGateReason.NO_BUSINESS -> "Ir a Mi Negocio"
-                BusinessGateReason.SUSPENDED -> "Revisar Mi Negocio"
+                BusinessGateReason.NO_BUSINESS -> stringResource(R.string.chatbot_gate_no_business)
+                BusinessGateReason.SUSPENDED -> stringResource(R.string.chatbot_gate_suspended)
             },
             style = MaterialTheme.typography.labelLarge
         )

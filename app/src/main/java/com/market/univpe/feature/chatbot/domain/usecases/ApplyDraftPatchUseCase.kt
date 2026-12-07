@@ -3,8 +3,8 @@ package com.market.univpe.feature.chatbot.domain.usecases
 import com.market.univpe.feature.business.domain.models.ItemType
 import com.market.univpe.feature.business.domain.models.ProductCategory
 import com.market.univpe.feature.business.domain.models.ProductDraft
+import com.market.univpe.feature.chatbot.domain.models.DraftField
 import com.market.univpe.feature.chatbot.domain.models.ProductDraftPatch
-import com.market.univpe.feature.chatbot.domain.policy.DraftField
 import com.market.univpe.feature.chatbot.domain.policy.ProductDraftValidator
 import java.text.Normalizer
 import javax.inject.Inject
@@ -21,6 +21,9 @@ data class DraftUpdateResult(
 class ApplyDraftPatchUseCase @Inject constructor(
     private val validator: ProductDraftValidator
 ) {
+    private val allowedCategoryIds: Set<String> =
+        ProductCategory.entries.map { it.id }.toSet()
+
     operator fun invoke(
         currentDraft: ProductDraft,
         patch: ProductDraftPatch?
@@ -35,11 +38,20 @@ class ApplyDraftPatchUseCase @Inject constructor(
             )
         }
 
-        val resolvedType = patch.type ?: currentDraft.type
+        // 1. Borrados explícitos (null en el parche significa "sin cambio", no "borrar").
+        val base = applyClears(currentDraft, patch.clearFields)
+
+        // 2. Una categoría inválida del parche se ignora: nunca pisa una categoría válida previa.
+        val patchCategory = patch.categoryId
+            ?.trim()
+            ?.uppercase()
+            ?.takeIf { it in allowedCategoryIds }
+
+        val resolvedType = patch.type ?: base.type
         val candidateStock = if (resolvedType == ItemType.SERVICE) {
             null
         } else {
-            patch.stock ?: currentDraft.stock
+            patch.stock ?: base.stock
         }
 
         val finalResolvedType = if (resolvedType == null && candidateStock != null && candidateStock > 0) {
@@ -48,32 +60,26 @@ class ApplyDraftPatchUseCase @Inject constructor(
             resolvedType
         }
 
-        val mergedCandidate = currentDraft.copy(
-            name = patch.name ?: currentDraft.name,
-            description = patch.description ?: currentDraft.description,
-            price = patch.price ?: currentDraft.price,
-            categoryId = patch.categoryId ?: currentDraft.categoryId,
+        val mergedCandidate = base.copy(
+            name = patch.name ?: base.name,
+            description = patch.description ?: base.description,
+            price = patch.price ?: base.price,
+            categoryId = patchCategory ?: base.categoryId,
             type = finalResolvedType,
-            stock = if (finalResolvedType == ItemType.SERVICE) {
-                null
-            } else {
-                candidateStock
-            }
+            stock = if (finalResolvedType == ItemType.SERVICE) null else candidateStock
         )
 
         val validation = validator.validate(mergedCandidate)
 
-        // Conservar valores válidos anteriores si un campo nuevo del parche fue rechazado por validación
+        // Conserva el valor válido anterior si el valor nuevo del parche fue rechazado.
         val safeDraft = validation.validatedDraft.copy(
-            name = if (DraftField.NAME in validation.errors) currentDraft.name else validation.validatedDraft.name,
-            description = if (DraftField.DESCRIPTION in validation.errors) currentDraft.description else validation.validatedDraft.description,
-            price = if (DraftField.PRICE in validation.errors) currentDraft.price else validation.validatedDraft.price,
-            categoryId = if (DraftField.CATEGORY in validation.errors) currentDraft.categoryId else validation.validatedDraft.categoryId,
-            stock = if (DraftField.STOCK in validation.errors) currentDraft.stock else validation.validatedDraft.stock
+            name = if (DraftField.NAME in validation.errors) base.name else validation.validatedDraft.name,
+            description = if (DraftField.DESCRIPTION in validation.errors) base.description else validation.validatedDraft.description,
+            price = if (DraftField.PRICE in validation.errors) base.price else validation.validatedDraft.price,
+            stock = if (DraftField.STOCK in validation.errors) base.stock else validation.validatedDraft.stock
         )
 
-        val suggestedTags = suggestTags(safeDraft)
-        val finalDraft = safeDraft.copy(tags = suggestedTags)
+        val finalDraft = safeDraft.copy(tags = suggestTags(safeDraft))
         val finalValidation = validator.validate(finalDraft)
 
         return DraftUpdateResult(
@@ -81,6 +87,18 @@ class ApplyDraftPatchUseCase @Inject constructor(
             fieldErrors = validation.errors,
             missingFields = finalValidation.missingFields,
             isComplete = finalValidation.isComplete
+        )
+    }
+
+    private fun applyClears(draft: ProductDraft, fields: Set<DraftField>): ProductDraft {
+        if (fields.isEmpty()) return draft
+        return draft.copy(
+            name = if (DraftField.NAME in fields) null else draft.name,
+            description = if (DraftField.DESCRIPTION in fields) null else draft.description,
+            price = if (DraftField.PRICE in fields) null else draft.price,
+            categoryId = if (DraftField.CATEGORY in fields) null else draft.categoryId,
+            type = if (DraftField.TYPE in fields) null else draft.type,
+            stock = if (DraftField.STOCK in fields) null else draft.stock
         )
     }
 

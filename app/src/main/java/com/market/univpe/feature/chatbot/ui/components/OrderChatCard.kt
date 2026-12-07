@@ -17,23 +17,42 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.market.univpe.R
 import com.market.univpe.feature.chatbot.domain.models.ActiveOrderSummary
 import com.market.univpe.feature.chatbot.domain.models.OrderParticipantRole
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun ActiveOrdersSection(
     items: List<ActiveOrderSummary>,
     extraCount: Int,
+    pinsVisibleUntilMillis: Long,
     onOrderClick: (String) -> Unit,
     onViewAllClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // El PIN solo se muestra durante un tiempo limitado, aunque la tarjeta siga en pantalla.
+    var pinsVisible by remember(pinsVisibleUntilMillis) {
+        mutableStateOf(System.currentTimeMillis() < pinsVisibleUntilMillis)
+    }
+    LaunchedEffect(pinsVisibleUntilMillis) {
+        val remaining = pinsVisibleUntilMillis - System.currentTimeMillis()
+        if (remaining > 0) delay(remaining)
+        pinsVisible = false
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -41,6 +60,7 @@ fun ActiveOrdersSection(
         items.forEach { order ->
             OrderChatCard(
                 order = order,
+                showPin = pinsVisible,
                 onClick = { onOrderClick(order.orderId) }
             )
         }
@@ -52,9 +72,9 @@ fun ActiveOrdersSection(
         ) {
             Text(
                 text = if (extraCount > 0) {
-                    "Ver todos mis pedidos (+$extraCount)"
+                    stringResource(R.string.chatbot_view_all_orders_extra, extraCount)
                 } else {
-                    "Ver todos mis pedidos"
+                    stringResource(R.string.chatbot_view_all_orders)
                 },
                 style = MaterialTheme.typography.labelLarge
             )
@@ -65,13 +85,17 @@ fun ActiveOrdersSection(
 @Composable
 fun OrderChatCard(
     order: ActiveOrderSummary,
+    showPin: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(
+                onClickLabel = stringResource(R.string.chatbot_open_order, order.productName),
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
@@ -89,7 +113,7 @@ fun OrderChatCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${order.productName} ×${order.quantity}",
+                    text = stringResource(R.string.chatbot_order_title, order.productName, order.quantity),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -112,13 +136,13 @@ fun OrderChatCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            val rolePrefix = if (order.role == OrderParticipantRole.BUYER) {
-                "Vendedor: ${order.counterpartName}"
-            } else {
-                "Comprador: ${order.counterpartName}"
-            }
+            val formattedTotal = String.format(Locale.US, "S/ %.2f", order.totalPrice)
             Text(
-                text = "$rolePrefix · ${String.format(Locale.US, "S/ %.2f", order.totalPrice)}",
+                text = if (order.role == OrderParticipantRole.BUYER) {
+                    stringResource(R.string.chatbot_order_seller, order.counterpartName, formattedTotal)
+                } else {
+                    stringResource(R.string.chatbot_order_buyer, order.counterpartName, formattedTotal)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -127,7 +151,7 @@ fun OrderChatCard(
 
             if (!order.meetingPointName.isNullOrBlank()) {
                 Text(
-                    text = "Punto: ${order.meetingPointName}",
+                    text = stringResource(R.string.chatbot_order_meeting_point, order.meetingPointName),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -137,7 +161,7 @@ fun OrderChatCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (order.role == OrderParticipantRole.BUYER && !order.pin.isNullOrBlank()) {
+            if (order.role == OrderParticipantRole.BUYER && showPin && !order.pin.isNullOrBlank()) {
                 val spacedPin = order.pin.toCharArray().joinToString(" ")
                 Row(
                     modifier = Modifier
@@ -151,7 +175,7 @@ fun OrderChatCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "PIN de entrega:",
+                        text = stringResource(R.string.chatbot_order_pin_label),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -162,9 +186,16 @@ fun OrderChatCard(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
+            } else if (order.role == OrderParticipantRole.BUYER && (order.pinHidden || !order.pin.isNullOrBlank())) {
+                // El PIN existía pero ya no debe mostrarse (plazo vencido o retirado de memoria).
+                Text(
+                    text = stringResource(R.string.chatbot_order_pin_hidden),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             } else if (order.role == OrderParticipantRole.SELLER) {
                 Text(
-                    text = "Pide el PIN al comprador al entregar.",
+                    text = stringResource(R.string.chatbot_order_seller_hint),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )

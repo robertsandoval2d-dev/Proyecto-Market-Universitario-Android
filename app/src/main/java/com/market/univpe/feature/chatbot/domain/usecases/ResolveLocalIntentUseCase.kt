@@ -1,11 +1,16 @@
 package com.market.univpe.feature.chatbot.domain.usecases
 
+import com.market.univpe.feature.chatbot.domain.policy.ChatbotPolicy
 import java.text.Normalizer
 import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed interface LocalIntent {
     data class Search(val query: String) : LocalIntent
+
+    /** "Quiero buscar:" sin término: se responde localmente, sin gastar cuota. */
+    data object SearchPrompt : LocalIntent
+
     data object ActiveOrders : LocalIntent
     data object HowToOrder : LocalIntent
     data object SafePoints : LocalIntent
@@ -30,56 +35,44 @@ class ResolveLocalIntentUseCase @Inject constructor() {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) return null
 
+        // 1. "Quiero buscar[:] <query>" (el prefijo debe ser la palabra completa)
+        SEARCH_PREFIX_REGEX.find(trimmed)?.let { match ->
+            val query = limitQuery(match.groupValues[1].trim())
+            return if (query.isEmpty()) LocalIntent.SearchPrompt else LocalIntent.Search(query)
+        }
+
+        // 2. "Quiero publicar[:] <texto>": se conserva TODO el texto posterior al prefijo
+        PUBLISH_PREFIX_REGEX.find(trimmed)?.let { match ->
+            return LocalIntent.PublishStart(match.groupValues[1].trim())
+        }
+
+        // 3. "Descripción: <notas>"
+        DESCRIPTION_PREFIX_REGEX.find(trimmed)?.let { match ->
+            val notes = match.groupValues[1].trim()
+            if (notes.isNotEmpty()) return LocalIntent.DraftDescription(notes)
+        }
+
         val normalized = normalize(trimmed)
 
-        // 1. Prefijo de búsqueda desde chip: "Quiero buscar: <query>"
-        if (normalized.startsWith(SEARCH_PREFIX_NORMALIZED)) {
-            val rawQuery = extractAfterColon(trimmed)
-            if (rawQuery.length in 1..60) {
-                return LocalIntent.Search(rawQuery)
-            }
-            return null
-        }
-
-        // 2. Prefijo de publicación desde chip: "Quiero publicar: <texto>"
-        if (normalized.startsWith(PUBLISH_PREFIX_NORMALIZED)) {
-            val rest = extractAfterColon(trimmed)
-            return LocalIntent.PublishStart(rest)
-        }
-
-        // 3. Prefijo de descripción: "Descripción: <notas>"
-        if (normalized.startsWith("descripcion:")) {
-            val rest = extractAfterColon(trimmed)
-            if (rest.isNotEmpty()) {
-                return LocalIntent.DraftDescription(rest)
-            }
-        }
-
         // 4. Consultas deterministas de pedidos activos
-        if (activeOrdersRegex.matches(normalized)) {
-            return LocalIntent.ActiveOrders
-        }
+        if (activeOrdersRegex.matches(normalized)) return LocalIntent.ActiveOrders
 
         // 5. Preguntas sobre el flujo de orden
-        if (howToOrderRegex.matches(normalized)) {
-            return LocalIntent.HowToOrder
-        }
+        if (howToOrderRegex.matches(normalized)) return LocalIntent.HowToOrder
 
         // 6. Puntos seguros de entrega en campus
-        if (safePointsRegex.matches(normalized)) {
-            return LocalIntent.SafePoints
-        }
+        if (safePointsRegex.matches(normalized)) return LocalIntent.SafePoints
 
         return null
     }
 
-    private fun extractAfterColon(original: String): String {
-        val colonIndex = original.indexOf(':')
-        return if (colonIndex != -1 && colonIndex + 1 < original.length) {
-            original.substring(colonIndex + 1).trim()
-        } else {
-            ""
-        }
+    /** Recorta consultas largas en vez de enviarlas al LLM: la búsqueda local no necesita más. */
+    private fun limitQuery(query: String): String {
+        val max = ChatbotPolicy.SEARCH_QUERY_MAX_CHARS
+        if (query.length <= max) return query
+        val cut = query.take(max)
+        val lastSpace = cut.lastIndexOf(' ')
+        return (if (lastSpace >= max / 2) cut.substring(0, lastSpace) else cut).trim()
     }
 
     private fun normalize(text: String): String {
@@ -93,8 +86,15 @@ class ResolveLocalIntentUseCase @Inject constructor() {
 
     companion object {
         const val DESCRIPTION_PREFIX = "Descripción: "
-        private const val SEARCH_PREFIX_NORMALIZED = "quiero buscar"
-        private const val PUBLISH_PREFIX_NORMALIZED = "quiero publicar"
+
+        // (?i) sin distinguir mayúsculas, (?s) el punto abarca saltos de línea.
+        private val SEARCH_PREFIX_REGEX =
+            Regex("(?is)^quiero\\s+buscar\\b\\s*[:,\\-–—]?\\s*(.*)$")
+        private val PUBLISH_PREFIX_REGEX =
+            Regex("(?is)^quiero\\s+publicar\\b\\s*[:,\\-–—]?\\s*(.*)$")
+        private val DESCRIPTION_PREFIX_REGEX =
+            Regex("(?is)^descripci[oó]n\\s*:\\s*(.*)$")
+
         private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
         private val PUNCTUATION_REGEX = Regex("[¿?¡!.,;]+")
         private val MULTI_SPACE_REGEX = Regex("\\s+")

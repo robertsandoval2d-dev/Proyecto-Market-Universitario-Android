@@ -20,7 +20,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.market.univpe.R
 
 @Composable
 fun TypingIndicator(
@@ -55,8 +59,10 @@ fun TypingIndicator(
         label = "dot_3"
     )
 
+    val typingDescription = stringResource(R.string.chatbot_cd_typing)
+
     Surface(
-        modifier = modifier,
+        modifier = modifier.semantics { contentDescription = typingDescription },
         shape = RoundedCornerShape(
             topStart = 4.dp,
             topEnd = 16.dp,

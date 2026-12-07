@@ -31,14 +31,30 @@ class ResponseSanitizer @Inject constructor() {
             isBulletList -> ChatbotPolicy.MAX_BULLETS
             else -> ChatbotPolicy.MAX_LINES
         }
+        val maxCharsPerLine = if (isBulletList) {
+            ChatbotPolicy.MAX_BULLET_CHARS
+        } else {
+            ChatbotPolicy.MAX_LINE_CHARS
+        }
 
         val boundedLines = nonEmptyLines
             .take(maxLines)
-            .map { truncateAtBoundary(it, ChatbotPolicy.MAX_LINE_CHARS) }
+            .map { truncateAtBoundary(it, maxCharsPerLine) }
 
-        val joined = boundedLines.joinToString("\n")
-        return truncateAtBoundary(joined, ChatbotPolicy.MAX_REPLY_CHARS)
+        return fitToReplyLimit(boundedLines)
     }
+
+    /** Descarta líneas completas del final antes que cortar una viñeta a la mitad. */
+    private fun fitToReplyLimit(lines: List<String>): String {
+        var current = lines
+        while (current.size > 1 && joinedLength(current) > ChatbotPolicy.MAX_REPLY_CHARS) {
+            current = current.dropLast(1)
+        }
+        return truncateAtBoundary(current.joinToString("\n"), ChatbotPolicy.MAX_REPLY_CHARS)
+    }
+
+    private fun joinedLength(lines: List<String>): Int =
+        lines.sumOf { it.length } + (lines.size - 1).coerceAtLeast(0)
 
     private fun stripMarkdown(text: String): String {
         return text

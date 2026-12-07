@@ -20,10 +20,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
 class ProductRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val localDataSource: ProductLocalDataSource,
     private val remoteDataSource: ProductRemoteDataSource,
     private val storageRepository: BusinessStorageRepository
@@ -146,6 +147,17 @@ class ProductRepositoryImpl @Inject constructor(
     override fun getProducts(): Flow<List<Product>> {
         return remoteDataSource.observeProducts()
             .map { entity -> entity.map { it.toDomain() } }
+    }
+
+    override suspend fun getAvailableProducts(limit: Int): Result<List<Product>> {
+        return try {
+            val entities = remoteDataSource.getAvailableProducts(limit.coerceIn(1, MAX_AVAILABLE_PRODUCTS_LIMIT))
+            Result.success(entities.map { it.toDomain() })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     override suspend fun updateProduct(product: Product): Result<Unit> {
@@ -284,5 +296,9 @@ class ProductRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private companion object {
+        const val MAX_AVAILABLE_PRODUCTS_LIMIT = 200
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
@@ -132,26 +133,54 @@ fun OrderChatScreen(
             )
         },
         bottomBar = {
-            ChatInputBar(
-                messageText = state.messageText,
-                isRecording = state.isRecording,
-                onTextChanged = { onEvent(OrderChatEvent.MessageTextChanged(it)) },
-                onSendMessage = { onEvent(OrderChatEvent.SendMessage) },
-                onStartRecording = {
-                    val permissionCheck = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO
-                    )
-                    if (permissionCheck == PackageManager.PERMISSION_GRANTED) {
-                        onEvent(OrderChatEvent.StartRecording)
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            if (state.order.status == OrderStatus.PENDING) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Esperando que el vendedor acepte el pedido para activar el chat.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
-                },
-                onStopRecording = {
-                    onEvent(OrderChatEvent.StopRecording)
                 }
-            )
+            } else {
+                ChatInputBar(
+                    messageText = state.messageText,
+                    isRecording = state.isRecording,
+                    onTextChanged = { onEvent(OrderChatEvent.MessageTextChanged(it)) },
+                    onSendMessage = { onEvent(OrderChatEvent.SendMessage) },
+                    onStartRecording = {
+                        val permissionCheck = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        )
+                        if (permissionCheck == PackageManager.PERMISSION_GRANTED) {
+                            onEvent(OrderChatEvent.StartRecording)
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    onStopRecording = {
+                        onEvent(OrderChatEvent.StopRecording)
+                    }
+                )
+            }
         }
     ) { paddingValues ->
         Column(
@@ -223,7 +252,7 @@ fun OrderChatScreen(
                                         onEditMeetingPointClick = { showMapPicker = true }
                                     )
 
-                                    if (isBuyer) {
+                                    if (isBuyer && state.order.status != OrderStatus.PENDING) {
                                         BuyerDeliveryPinCard(
                                             deliveryPin = state.order.deliveryPin,
                                             isPinVerified = state.order.isPinVerified

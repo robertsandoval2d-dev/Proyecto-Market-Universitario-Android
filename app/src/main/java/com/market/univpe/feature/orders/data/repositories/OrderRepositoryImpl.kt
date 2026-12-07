@@ -11,6 +11,7 @@ import com.market.univpe.feature.orders.data.datasources.MessageLocalDataSource
 import com.market.univpe.feature.orders.data.datasources.MessageRemoteDataSource
 import com.market.univpe.feature.orders.data.datasources.OrderLocalDataSource
 import com.market.univpe.feature.orders.data.datasources.OrderRemoteDataSource
+import com.market.univpe.feature.orders.data.models.OrderEntity
 import com.market.univpe.feature.orders.data.models.toDomain
 import com.market.univpe.feature.orders.data.models.toEntity
 import com.market.univpe.feature.orders.data.models.toRoomEntity
@@ -21,12 +22,14 @@ import com.market.univpe.feature.orders.domain.models.OrderStatus
 import com.market.univpe.feature.orders.domain.models.Message
 import com.market.univpe.feature.orders.domain.repositories.OrderRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import com.market.univpe.feature.orders.domain.models.MeetingPoint
 
 class OrderRepositoryImpl @Inject constructor(
@@ -54,45 +57,72 @@ class OrderRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getOrdersByBuyer(buyerId: String): Flow<List<Order>> {
-        // Sincronizar remotamente a SQLite en segundo plano si hay conexión (respetando isSynced)
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                remoteDataSource.getOrdersByBuyerFlow(buyerId).collect { entities ->
-                    for (entity in entities) {
-                        val localEntity = localDataSource.getOrderById(entity.id)
-                        if (localEntity == null || localEntity.isSynced) {
-                            val roomEntity = entity.toDomain().copy(isSale = false).toRoomEntity(isSynced = true)
-                            localDataSource.insertOrder(roomEntity)
-                        }
-                    }
-                }
-            } catch (_: Exception) {}
+    override fun getOrdersByBuyer(buyerId: String): Flow<List<Order>> = channelFlow {
+        // La sincronización remota vive mientras alguien colecciona el flujo y se cancela con él:
+        // ya no queda un listener de Firestore huérfano por cada llamada.
+        launch {
+            syncRemoteOrders(remoteDataSource.getOrdersByBuyerFlow(buyerId), isSale = false)
         }
         // Consultar siempre desde la base de datos local SQLite (Offline-first)
-        return localDataSource.getOrdersByBuyer(buyerId).map { entities ->
-            entities.map { it.toDomain() }
+        localDataSource.getOrdersByBuyer(buyerId)
+            .map { entities -> entities.map { it.toDomain() } }
+            .collect { send(it) }
+    }
+
+    override fun getOrdersBySeller(sellerId: String): Flow<List<Order>> = channelFlow {
+        launch {
+            syncRemoteOrders(remoteDataSource.getOrdersBySellerFlow(sellerId), isSale = true)
+        }
+        localDataSource.getOrdersBySeller(sellerId)
+            .map { entities -> entities.map { it.toDomain() } }
+            .collect { send(it) }
+    }
+
+    override suspend fun getOrdersSnapshot(userId: String): Result<List<Order>> {
+        return try {
+            val (asBuyer, asSeller) = coroutineScope {
+                val buyer = async { remoteDataSource.getOrdersByBuyerOnce(userId) }
+                val seller = async { remoteDataSource.getOrdersBySellerOnce(userId) }
+                buyer.await() to seller.await()
+            }
+            val orders = (asBuyer.map { reconcile(it, isSale = false) } +
+                asSeller.map { reconcile(it, isSale = true) })
+                .distinctBy { it.id }
+            Result.success(orders)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    override fun getOrdersBySeller(sellerId: String): Flow<List<Order>> {
-        // Sincronizar remotamente a SQLite en segundo plano si hay conexión (respetando isSynced)
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                remoteDataSource.getOrdersBySellerFlow(sellerId).collect { entities ->
-                    for (entity in entities) {
-                        val localEntity = localDataSource.getOrderById(entity.id)
-                        if (localEntity == null || localEntity.isSynced) {
-                            val roomEntity = entity.toDomain().copy(isSale = true).toRoomEntity(isSynced = true)
-                            localDataSource.insertOrder(roomEntity)
-                        }
+    /** Devuelve el estado efectivo: el remoto, salvo que haya cambios locales aún sin sincronizar. */
+    private suspend fun reconcile(entity: OrderEntity, isSale: Boolean): Order {
+        val localEntity = localDataSource.getOrderById(entity.id)
+        return if (localEntity == null || localEntity.isSynced) {
+            val remoteOrder = entity.toDomain().copy(isSale = isSale)
+            localDataSource.insertOrder(remoteOrder.toRoomEntity(isSynced = true))
+            remoteOrder
+        } else {
+            localEntity.toDomain()
+        }
+    }
+
+    private suspend fun syncRemoteOrders(remote: Flow<List<OrderEntity>>, isSale: Boolean) {
+        try {
+            remote.collect { entities ->
+                for (entity in entities) {
+                    val localEntity = localDataSource.getOrderById(entity.id)
+                    if (localEntity == null || localEntity.isSynced) {
+                        val roomEntity = entity.toDomain().copy(isSale = isSale).toRoomEntity(isSynced = true)
+                        localDataSource.insertOrder(roomEntity)
                     }
                 }
-            } catch (_: Exception) {}
-        }
-        // Consultar siempre desde la base de datos local SQLite (Offline-first)
-        return localDataSource.getOrdersBySeller(sellerId).map { entities ->
-            entities.map { it.toDomain() }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Sin red o permisos: Room sigue siendo la fuente de verdad.
         }
     }
 
@@ -150,9 +180,9 @@ class OrderRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getMessagesForOrder(orderId: String): Flow<List<Message>> {
-        // Sincronizar mensajes en segundo plano si hay conexión (respetando isSynced)
-        CoroutineScope(Dispatchers.IO).launch {
+    override fun getMessagesForOrder(orderId: String): Flow<List<Message>> = channelFlow {
+        // Misma corrección que en pedidos: la sincronización se cancela con el colector.
+        launch {
             try {
                 messageRemoteDataSource.getMessages(orderId).collect { entities ->
                     for (entity in entities) {
@@ -163,12 +193,16 @@ class OrderRepositoryImpl @Inject constructor(
                         }
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Sin red: se sigue leyendo de SQLite
+            }
         }
         // Leer siempre desde SQLite local (Offline-first)
-        return messageLocalDataSource.getMessagesForOrder(orderId).map { entities ->
-            entities.map { it.toDomain() }
-        }
+        messageLocalDataSource.getMessagesForOrder(orderId)
+            .map { entities -> entities.map { it.toDomain() } }
+            .collect { send(it) }
     }
 
     override fun getAdminMessagesForOrder(orderId: String): Flow<List<Message>> {
